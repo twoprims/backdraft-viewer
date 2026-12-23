@@ -380,7 +380,8 @@ class ViewerManifest(LLManifest,FSViewerManifest):
     def exec_name(self):
         # <FS:Ansariel> Same as app_name_oneword()
         #return "SecondLifeViewer"
-        return ''.join(self.app_name().split())
+        # Local change: plain program name, without flavor and channel
+        return CHANNEL_VENDOR_BASE
 
     def app_name_oneword(self):
         return ''.join(self.app_name().split())

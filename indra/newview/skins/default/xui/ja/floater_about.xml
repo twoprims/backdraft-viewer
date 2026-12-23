@@ -3,8 +3,8 @@
 	<tab_container name="about_tab">
 		<panel label="情報" name="support_panel">
 			<text name="support_intro">
-Firestormの最新情報については下記サイトにて
-https://www.firestormviewer.org
+BackdraftはFirestormをベースにした非公式ビューアです。
+Firestormチームによる開発・サポートは行われていません。
 			</text>
 			<button label="コピー" name="copy_btn"/>
 		</panel>

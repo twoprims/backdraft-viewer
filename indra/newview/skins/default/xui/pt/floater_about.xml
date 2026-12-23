@@ -41,9 +41,9 @@ Versão do servidor de voz: [VOICE_VERSION]
 	</floater.string>
 	<tab_container name="about_tab">
 		<panel label="Info" name="support_panel">
-			<text name="support_intro">    
-For the latest information about Firestorm, visit    
-https://www.firestormviewer.org
+			<text name="support_intro">
+Backdraft é um visualizador não oficial baseado no Firestorm.
+Não é desenvolvido nem suportado pela equipe do Firestorm.
     		</text>
 			<button label="Copiar" name="copy_btn"/>
 			<button label="Checar atualizações" name="update_btn"/>

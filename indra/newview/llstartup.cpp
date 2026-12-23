@@ -487,48 +487,6 @@ void pump_idle_startup_network(void)
 // local classes
 //
 // <AW: opensim>
-static bool sGridListRequestReady = false;
-void downloadGridlistComplete( LLSD const &aData )
-{
-    LL_DEBUGS() << aData << LL_ENDL;
-
-    LLSD header = aData[ LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS ][ LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_HEADERS];
-
-    LLDate lastModified;
-    if (header.has("last-modified"))
-    {
-        lastModified.secondsSinceEpoch( FSCommon::secondsSinceEpochFromString( "%a, %d %b %Y %H:%M:%S %ZP", header["last-modified"].asString() ) );
-    }
-
-    LLSD data = aData;
-    data.erase( LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS );
-
-    std::string filename = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "grids.remote.xml");
-
-    llofstream out_file;
-    out_file.open(filename.c_str());
-    LLSDSerialize::toPrettyXML( data, out_file);
-    out_file.close();
-    LL_INFOS() << "GridListRequest: got new list." << LL_ENDL;
-    sGridListRequestReady = true;
-}
-
-void downloadGridlistError( LLSD const &aData, std::string const &aURL )
-{
-    LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(aData);
-
-    if (status.getType() == HTTP_NOT_MODIFIED)
-    {
-        LL_INFOS("fsdata") << "Didn't download grid list from " << aURL << " - no newer version available" << LL_ENDL;
-    }
-    else
-    {
-        LL_WARNS() << "Failed to download grid list from " << aURL << LL_ENDL;
-    }
-
-    sGridListRequestReady = true;
-}
-
  void downloadGridstatusComplete(LLSD const &aData)
 {
     LLSD header = aData[ LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS ][ LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_HEADERS];
@@ -644,44 +602,8 @@ void downloadGridstatusError(LLSD const &aData, std::string const &aURL)
 // <FS:Ansariel> Check for test build expiration
 bool is_testbuild_expired()
 {
-#if TESTBUILD
-    std::string datestr = __DATE__;
-
-    std::istringstream iss_date(datestr);
-    std::string str_month;
-    S32 day;
-    S32 year;
-    S32 month = 1;
-    iss_date >> str_month >> day >> year;
-
-    if (str_month == "Jan") month = 1;
-    else if (str_month == "Feb") month = 2;
-    else if (str_month == "Mar") month = 3;
-    else if (str_month == "Apr") month = 4;
-    else if (str_month == "May") month = 5;
-    else if (str_month == "Jun") month = 6;
-    else if (str_month == "Jul") month = 7;
-    else if (str_month == "Aug") month = 8;
-    else if (str_month == "Sep") month = 9;
-    else if (str_month == "Oct") month = 10;
-    else if (str_month == "Nov") month = 11;
-    else if (str_month == "Dec") month = 12;
-
-    tm t = {0};
-    t.tm_mon = month - 1;
-    t.tm_mday = day;
-    t.tm_year = year - 1900;
-    t.tm_hour = 0;
-    t.tm_min = 0;
-    t.tm_sec = 0;
-
-    time_t expiry_time = mktime(&t) + (S32(TESTBUILDPERIOD) + 1) * 24 * 60 * 60;
-    time_t current_time = time(NULL);
-
-    return current_time > expiry_time;
-#else
+    // Local change: builds never expire, even when configured with --testbuild
     return false;
-#endif
 }
 // </FS:Ansariel>
 
@@ -1076,30 +998,7 @@ bool idle_startup()
         FSData::instance().startDownload();
         // </FS:Techwolf Lupindo>
 
-// <AW: opensim>
-#ifndef SINGLEGRID
-        if(!gSavedSettings.getBOOL("GridListDownload"))
-        {
-            sGridListRequestReady = true;
-        }
-        else
-        {
-            std::string filename = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "grids.remote.xml");
-
-            llstat file_stat; //platform independent wrapper for stat
-            time_t last_modified = 0;
-
-            if(!LLFile::stat(filename, &file_stat))//exists
-            {
-                last_modified = file_stat.st_mtime;
-            }
-
-            std::string url = gSavedSettings.getString("GridListDownloadURL");
-            FSCoreHttpUtil::callbackHttpGet(url, last_modified, boost::bind(downloadGridlistComplete, _1), boost::bind(downloadGridlistError, _1, url));
-        }
-#else
-        sGridListRequestReady = true;
-#endif
+        // Local change: no grid list download from the Firestorm project's servers
 
 #ifdef OPENSIM // <FS:AW optional opensim support>
         // Fetch grid infos as needed
@@ -1126,7 +1025,7 @@ bool idle_startup()
 
         if(grid_time > MAX_WAIT_TIME ||
 #ifdef OPENSIM
-            ( sGridListRequestReady && LLGridManager::getInstance()->isReadyToLogin() &&
+            ( LLGridManager::getInstance()->isReadyToLogin() &&
 #endif      // <FS:Techwolf Lupindo> fsdata support
             FSData::instance().getFSDataDone())
 #ifdef OPENSIM

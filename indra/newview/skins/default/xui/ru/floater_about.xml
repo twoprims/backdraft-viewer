@@ -3,8 +3,8 @@
 	<tab_container name="about_tab">
 		<panel label="Информация" name="support_panel">
 			<text name="support_intro">
-				Новая информация о Firestorm доступна по адресу 
-https://www.firestormviewer.org
+Backdraft - неофициальный клиент на основе Firestorm.
+Команда Firestorm его не разрабатывает и не поддерживает.
 			</text>
 			<button label="Копировать в буфер" name="copy_btn"/>
 		</panel>
