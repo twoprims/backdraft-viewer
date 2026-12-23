@@ -254,7 +254,7 @@ if (DARWIN)
   add_compile_definitions(GL_SILENCE_DEPRECATION=1)
 
   set(ENABLE_SIGNING TRUE)
-  set(SIGNING_IDENTITY "Developer ID Application: The Phoenix Firestorm Project, Inc." )
+  set(SIGNING_IDENTITY "-") # ad-hoc: Backdraft has no Apple certificate
 endif(DARWIN)
 
 if (LINUX OR DARWIN)

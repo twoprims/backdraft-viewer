@@ -14,7 +14,7 @@ For standalone diagnosis:
 python3 indra/newview/linux_tools/tests/test_wrapper.py
 ```
 
-The suite runs the full production `wrapper.sh` as `firestorm` in an isolated
+The suite runs the full production `wrapper.sh` as `backdraft` in an isolated
 temporary installation, redirecting only its PCI sysfs glob to fixture devices.
 
 Coverage includes NVIDIA vendor/display-class/driver detection, missing PCI

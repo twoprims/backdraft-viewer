@@ -83,8 +83,12 @@ RUN_PATH=`dirname "${SCRIPTSRC}" || echo .`
 echo "Running from ${RUN_PATH}"
 cd "${RUN_PATH}"
 
-# Re-register the secondlife:// protocol handler every launch, for now.
-./etc/register_secondlifeprotocol.sh
+# Only handle secondlife:// links if nothing else does, so another viewer's
+# registration is left alone. To switch links to Backdraft, run
+# ./etc/register_secondlifeprotocol.sh
+if [ -z "$(xdg-mime query default x-scheme-handler/secondlife 2>/dev/null)" ]; then
+    ./etc/register_secondlifeprotocol.sh
+fi
 
 # Re-register the application with the desktop system every launch, for now.
 ./etc/refresh_desktop_app_entry.sh
@@ -110,7 +114,7 @@ done
 # Don't quote $LL_WRAPPER because, if empty, it should simply vanish from the
 # command line. But DO quote "${ARGS[@]}": preserve separate args as
 # individually quoted.
-$LL_WRAPPER bin/do-not-directly-run-firestorm-bin "${ARGS[@]}"
+$LL_WRAPPER bin/do-not-directly-run-backdraft-bin "${ARGS[@]}"
 LL_RUN_ERR=$?
 
 # Handle any resulting errors

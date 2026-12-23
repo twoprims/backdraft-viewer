@@ -64,7 +64,7 @@ LLDir_Mac::LLDir_Mac()
 {
     mDirDelimiter = "/";
 
-    const std::string     secondLifeString = "Firestorm";
+    const std::string     secondLifeString = "Backdraft"; // settings, cache and temp folders, separate from Firestorm's
 
     std::string executablepathstr = getSystemExecutableFolder();
 
