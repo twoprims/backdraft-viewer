@@ -22,7 +22,7 @@ Terminal=false\n\
 Type=Application\n\
 Categories=Game;Simulation;\n\
 StartupNotify=true\n\
-StartupWMClass="io.github.twoprims.backdraft"\n\
+StartupWMClass="app.backdraftviewer.backdraft"\n\
 X-Desktop-File-Install-Version=3.0"
 
     echo " - Installing menu entries in ${desktop_entries_dir}"
