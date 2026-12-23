@@ -399,6 +399,7 @@ public:
         if (!folder_path.empty())
         {
             LLStringUtil::format_map_t args;
+            LLStringUtil::trimTail(message); // What was offered can end in a space
             args["MESSAGE"] = message;
             args["FOLDER"] = folder_path;
             message = LLTrans::getString("InvOfferAutoAcceptSavedIn", args);
