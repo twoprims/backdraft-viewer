@@ -3422,7 +3422,7 @@ Copyright (c) 2012, 2014, 2015, 2016 nghttp2 contributors</string>
                   <string>../scripts/configure_firestorm.sh</string>
                   <string>--build</string>
                   <string>--version</string>
-                  <string>--opensim</string>
+                  <string>--no-opensim</string>
                 </array>
               </map>
               <key>configure</key>
@@ -3434,7 +3434,7 @@ Copyright (c) 2012, 2014, 2015, 2016 nghttp2 contributors</string>
                   <string>../scripts/configure_firestorm.sh</string>
                   <string>--config</string>
                   <string>--version</string>
-                  <string>--opensim</string>
+                  <string>--no-opensim</string>
                 </array>
               </map>
               <key>name</key>

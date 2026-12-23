@@ -9,7 +9,7 @@
 - **Its own name, artwork and settings.** Backdraft installs next to Firestorm and keeps its settings, cache and logs in separate folders.
 - **No startup downloads from Firestorm's servers.** Firestorm's online data, such as client tags, agent lists, script libraries and the grid list, is no longer fetched.
 - **Linden Lab's login page and grid status feed** are used in place of Firestorm's.
-- **No Vivox.** Voice in Second Life uses WebRTC, which is included. Voice won't work on OpenSim grids that still use Vivox.
+- **Second Life only.** OpenSim support is left out, along with Vivox, the older voice software. Second Life voice uses WebRTC, which is included.
 
 Everything else is Firestorm, and most of the credit belongs to its developers and to the Second Life viewer it is built on.
 
