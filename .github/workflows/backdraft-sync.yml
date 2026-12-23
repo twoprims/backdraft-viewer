@@ -1,7 +1,8 @@
 name: Sync from Firestorm
 
-# Keeps "master" as an exact copy of Firestorm's master branch, and opens a pull
-# request into the default branch when there is new code. Nothing is merged automatically.
+# Opens a pull request into the default branch when Firestorm tags a new beta or release
+# (Firestorm_Beta_x.y.z.build or Firestorm_Release_x.y.z.build). Nothing is merged
+# automatically, and Firestorm's nightly code on master is not used.
 #
 # Setup:
 # - The default branch must be the Backdraft branch (schedules only run from there).
@@ -32,11 +33,12 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.SYNC_DEPLOY_KEY }}
 
-      - name: Update master and open a pull request
+      - name: Look for a new Firestorm tag and open a pull request
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.repository.default_branch }}
+          UPSTREAM: https://github.com/FirestormViewer/phoenix-firestorm.git
         run: |
           set -euo pipefail
           if [ "$BASE" = master ]; then
@@ -44,21 +46,32 @@ jobs:
             exit 1
           fi
 
-          git fetch --no-tags https://github.com/FirestormViewer/phoenix-firestorm.git master
-          new=$(git rev-parse FETCH_HEAD)
-
-          # Not forced: this fails if master ever has commits that Firestorm's does not.
-          git push origin "$new:refs/heads/master"
+          # Newest by version number; a release sorts after a beta of the same version.
+          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'Firestorm_*' | sed 's#.*refs/tags/##' \
+            | grep -E '^Firestorm_(Beta|Release)_[0-9]+(\.[0-9]+){3}$' \
+            | sed -E 's/^(.*_)([0-9.]+)$/\2 \1\2/' | sort -V | tail -n 1 | cut -d' ' -f2)
+          echo "Newest Firestorm tag: $tag"
+          git fetch --no-tags "$UPSTREAM" "refs/tags/$tag"
+          new=$(git rev-parse 'FETCH_HEAD^{commit}')
 
           if git merge-base --is-ancestor "$new" HEAD; then
-            echo "Already up to date with Firestorm."
+            echo "Already up to date with $tag."
+            exit 0
+          fi
+
+          branch="upstream/$tag"
+          git push origin "$new:refs/heads/$branch"
+
+          state=$(gh pr list --repo "$REPO" --base "$BASE" --head "$branch" --state all --json state --jq '.[0].state // empty')
+          if [ -n "$state" ]; then
+            echo "A pull request for $tag already exists ($state)."
             exit 0
           fi
 
           count=$(git rev-list --count "HEAD..$new")
           urls=$(git diff "HEAD...$new" -- indra | grep -a -E '^\+.*(phoenixviewer\.com|firestormviewer\.org)' | cut -c1-200 | head -n 40 || true)
           {
-            echo "$count new commits from Firestorm's master branch."
+            echo "Firestorm tagged \`$tag\`: $count new commits."
             echo
             echo "Use a merge commit, not squash or rebase, so later syncs stay clean."
             echo
@@ -72,9 +85,4 @@ jobs:
           } > "$RUNNER_TEMP/body.md"
 
           # Always pass --repo: in a fork, gh can otherwise pick Firestorm's repository.
-          pr=$(gh pr list --repo "$REPO" --base "$BASE" --head master --state open --json number --jq '.[0].number // empty')
-          if [ -n "$pr" ]; then
-            gh pr edit "$pr" --repo "$REPO" --body-file "$RUNNER_TEMP/body.md"
-          else
-            gh pr create --repo "$REPO" --base "$BASE" --head master --title "Merge new Firestorm code" --body-file "$RUNNER_TEMP/body.md"
-          fi
+          gh pr create --repo "$REPO" --base "$BASE" --head "$branch" --title "Merge $tag" --body-file "$RUNNER_TEMP/body.md"
