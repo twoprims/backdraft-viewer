@@ -931,58 +931,10 @@ void FSPanelLogin::loadLoginPage()
         login_page = LLURI(force_login_url);
     }
 
-    // Language
-    params["lang"] = LLUI::getLanguage();
-
-    // First Login?
-    if (gSavedSettings.getBOOL("FirstLoginThisInstall"))
-    {
-        params["firstlogin"] = "TRUE"; // not bool: server expects string TRUE
-    }
-
-    // Channel and Version
+    // Local change: only the version is sent, so the page can say when a newer one is out.
     params["version"] = llformat("%s (%d)",
                                  LLVersionInfo::getInstance()->getShortVersion().c_str(),
                                  LLVersionInfo::getInstance()->getBuild());
-    params["channel"] = LLVersionInfo::getInstance()->getChannel();
-
-    // Grid
-    params["grid"] = LLGridManager::getInstance()->getGridId();
-
-    // add OS info
-    params["os"] = LLOSInfo::instance().getOSStringSimple();
-
-    // sourceid
-    params["sourceid"] = gSavedSettings.getString("sourceid");
-
-    // login page (web) content version
-    params["login_content_version"] = gSavedSettings.getString("LoginContentVersion");
-
-    // skin
-    params["skin"] = gSavedSettings.getString("FSInternalSkinCurrent") + " " + gSavedSettings.getString("FSInternalSkinCurrentTheme");
-
-    // No version popup
-    if (gSavedSettings.getBOOL("FSNoVersionPopup"))
-    {
-        params["noversionpopup"] = "true";
-    }
-
-	// Splash screen settings
-	static const std::pair<std::string, std::string> mappings[] = {
-		{"FSSplashScreenHideTopBar", "hidetopbar"},
-		{"FSSplashScreenHideBlogs", "hideblogs"},
-		{"FSSplashScreenHideDestinations", "hidedestinations"},
-		{"FSSplashScreenUseGrayMode", "usegraymode"},
-		{"FSSplashScreenUseHighContrast", "usehighcontrast"},
-		{"FSSplashScreenUseAllCaps", "useallcaps"},
-		{"FSSplashScreenUseLargerFonts", "uselargerfonts"},
-		{"FSSplashScreenNoTransparency", "notransparency"},
-	};
-
-	for (const auto &m : mappings)
-	{
-		params[m.second] = gSavedSettings.getBOOL(m.first) ? "1" : "0";
-	}
 
     // Make an LLURI with this augmented info
     std::string url = login_page.scheme().empty()? login_page.authority() : login_page.scheme() + "://" + login_page.authority();

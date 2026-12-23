@@ -9,7 +9,7 @@
 - **Inventory sorting.** Choose the folder when you accept, buy or unpack something, or set one for automatically accepted items. Subfolders can be named after the date, the region or the sender, and nearby chat shows where automatically accepted items went. Based on "Accept in" from the Catznip viewer, by Kitty Barnett.
 - **Its own name, artwork and settings.** Backdraft installs next to Firestorm and keeps its settings, cache and logs in separate folders.
 - **No startup downloads from Firestorm's servers.** Firestorm's online data, such as client tags, agent lists, script libraries and the grid list, is no longer fetched.
-- **Linden Lab's login page and grid status feed** are used in place of Firestorm's.
+- **Its own login page.** It shows Backdraft news, Second Life's grid status and Linden Lab's destinations. The viewer tells it which version you have, so it can say when there's an update.
 - **Second Life only.** OpenSim support is left out, along with Vivox, the older voice software. Second Life voice uses WebRTC, which is included.
 
 Everything else is Firestorm, and most of the credit belongs to its developers and to the Second Life viewer it is built on.
@@ -20,20 +20,19 @@ Backdraft is an independent project. It is not made, endorsed or supported by th
 
 ## Download
 
-There is no public release yet. When there is one, it will be on the [releases page](https://github.com/twoprims/backdraft-viewer/releases). Windows is the only platform being built and tested so far.
+Get it from [backdraftviewer.app](https://backdraftviewer.app) or the [releases page](https://github.com/twoprims/backdraft-viewer/releases). There are versions for Windows, macOS and Linux.
 
 ## Building
 
 Firestorm's build instructions apply:
 
 - [Windows](doc/building_windows.md)
-- [Mac](doc/building_macos.md) (not tested with Backdraft)
-- [Linux](doc/building_linux.md) (not tested with Backdraft)
+- [Mac](doc/building_macos.md)
+- [Linux](doc/building_linux.md)
 
 ## Branches
 
 - **`backdraft`** is the main branch.
-- **`master`** is a leftover copy of Firestorm's code and isn't used here.
 
 Backdraft follows the versions Firestorm tags as betas and releases, not its nightly code. A [workflow](.github/workflows/backdraft-sync.yml) opens a pull request when there is a new one, and it is reviewed before being merged.
 
