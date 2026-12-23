@@ -44,7 +44,6 @@
      left="10"
      name="list_folders"
      right="-90"
-     select_on_focus="false"
      top_pad="0">
         <scroll_list.columns
          label="Name"

@@ -1754,23 +1754,26 @@ void LLOfferInfo::fromLLSD(const LLSD& params)
 }
 
 // [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
-void LLOfferInfo::acceptInFolder(const LLUUID& idDestFolder)
+bool LLOfferInfo::acceptInFolder(const LLUUID& idDestFolder, const std::function<void(const LLUUID&)>& cb)
 {
     if (!LLAcceptInFolder::isUsable(idDestFolder))
     {
-        return;
+        return false;
     }
 
     if (IM_TASK_INVENTORY_OFFERED == mIM)
     {
         mFolderID = idDestFolder;
-        gInventory.addObserver(new LLAcceptInFolderTaskOffer(mDesc, mTransactionID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup)));
+        gInventory.addObserver(new LLAcceptInFolderTaskOffer(mDesc, mTransactionID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup), cb));
+        return true;
     }
     else if (IM_INVENTORY_OFFERED == mIM)
     {
-        LLAcceptInFolderAgentOffer* pOffer = new LLAcceptInFolderAgentOffer(mObjectID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup, mFromName));
+        LLAcceptInFolderAgentOffer* pOffer = new LLAcceptInFolderAgentOffer(mObjectID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup, mFromName), cb);
         pOffer->start();
+        return true;
     }
+    return false;
 }
 
 void LLOfferInfo::acceptInFolder(const LLSD& response)

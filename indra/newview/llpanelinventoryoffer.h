@@ -138,6 +138,9 @@ protected:
 // createDestinationFolder (possibly before it returns). The folder is null only if even the base folder is gone.
 class LLAcceptInFolderOfferBase
 {
+public:
+    typedef std::function<void(const LLUUID& idDestFolder)> folder_created_cb_t;
+
 protected:
     LLAcceptInFolderOfferBase(const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const std::string& strNewFolder = std::string())
         : m_idBaseFolder(idBaseFolder), m_Sender(sender), m_strNewFolder(strNewFolder) {}
@@ -169,7 +172,8 @@ class LLAcceptInFolderTaskOffer : public LLAcceptInFolderOfferBase, public LLInv
 {
     LOG_CLASS(LLAcceptInFolderTaskOffer);
 public:
-    LLAcceptInFolderTaskOffer(const std::string& strDescription, const LLUUID& idTransaction, const LLUUID& idBaseFolder, const LLAcceptInSender& sender);
+    // The callback gets the folder everything was moved to
+    LLAcceptInFolderTaskOffer(const std::string& strDescription, const LLUUID& idTransaction, const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const folder_created_cb_t& cb = nullptr);
 
     void changed(U32 mask) override;
 protected:
@@ -179,6 +183,7 @@ protected:
     uuid_vec_t  m_Objects;
     LLUUID      m_idTransaction;
     std::string m_strDescription;
+    folder_created_cb_t m_MovedCallback;
 };
 
 // ============================================================================
@@ -189,7 +194,8 @@ class LLAcceptInFolderAgentOffer : public LLAcceptInFolderOfferBase, public LLIn
 {
     LOG_CLASS(LLAcceptInFolderAgentOffer);
 public:
-    LLAcceptInFolderAgentOffer(const LLUUID& idInvObject, const LLUUID& idBaseFolder, const LLAcceptInSender& sender);
+    // The callback gets the folder everything was moved to
+    LLAcceptInFolderAgentOffer(const LLUUID& idInvObject, const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const folder_created_cb_t& cb = nullptr);
 
     // Moves the item once it's in the user's inventory
     void start();
@@ -199,6 +205,7 @@ protected:
     void onDestinationCreated(const LLUUID& idFolder) override;
 
     LLUUID m_idInvObject;
+    folder_created_cb_t m_MovedCallback;
 };
 
 // ============================================================================
@@ -208,8 +215,6 @@ protected:
 class LLCreateAcceptInFolder : public LLAcceptInFolderOfferBase
 {
 public:
-    typedef std::function<void(const LLUUID& idDestFolder)> folder_created_cb_t;
-
     // If given, strNewFolder is always created as a new folder inside the destination
     static void create(const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const folder_created_cb_t& cb, const std::string& strNewFolder = std::string());
 

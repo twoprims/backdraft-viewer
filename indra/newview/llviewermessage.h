@@ -283,8 +283,9 @@ public:
 
 // [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
     // Sends what's being offered to a folder (and its subfolder, if it has one). For something offered by an object
-    // this has to happen before the offer is accepted.
-    void acceptInFolder(const LLUUID& idDestFolder);
+    // this has to happen before the offer is accepted. Returns false if it'll just go to the usual folder; otherwise
+    // the callback gets the folder it ended up in, at some later time (or never, if it doesn't arrive).
+    bool acceptInFolder(const LLUUID& idDestFolder, const std::function<void(const LLUUID&)>& cb = nullptr);
     // Same, for the folder the user picked in the popup
     void acceptInFolder(const LLSD& response);
 // [/SL:KB]

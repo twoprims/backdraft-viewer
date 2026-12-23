@@ -1389,6 +1389,7 @@ If you continue to receive this message, please contact Second Life support for 
 	<string name="InvOfferFrom">from</string>
 	<string name="InvOfferAutoAcceptObject">An object named [OBJECT_NAME] gave you this [OBJECT_TYPE]: [DESC]</string>
 	<string name="InvOfferAutoAcceptUser">[USER_NAME] gave you this [OBJECT_TYPE]: [DESC]</string>
+	<string name="InvOfferAutoAcceptSavedIn">[MESSAGE]; saved in [FOLDER]</string>
 
 	<!-- group money -->
 	<string name="GroupMoneyTotal">Total</string>

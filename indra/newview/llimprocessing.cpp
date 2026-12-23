@@ -31,6 +31,7 @@
 #include "llagent.h"
 #include "llappviewer.h"
 #include "llavatarnamecache.h"
+#include "llcallbacklist.h"
 #include "llfirstuse.h"
 #include "llfloaterreg.h"
 // <FS:Ansariel> [FS communication UI]
@@ -376,6 +377,49 @@ protected:
     }
 };
 
+// The line in nearby chat (and/or the notification) about something that was accepted automatically.
+// It waits until we know which folder the item ended up in.
+class FSAutoAcceptReport
+{
+public:
+    void setMessage(const std::string& message) { mMessage = message; }
+
+    // Shows the message the first time this is called. Leaves out the folder if it's null.
+    void show(const LLUUID& folder_id)
+    {
+        if (mMessage.empty())
+        {
+            return;
+        }
+
+        std::string message = mMessage;
+        mMessage.clear();
+
+        const std::string folder_path = LLAcceptInFolder::getPath(folder_id);
+        if (!folder_path.empty())
+        {
+            LLStringUtil::format_map_t args;
+            args["MESSAGE"] = message;
+            args["FOLDER"] = folder_path;
+            message = LLTrans::getString("InvOfferAutoAcceptSavedIn", args);
+        }
+
+        if (gSavedSettings.getBOOL("FSLogAutoAcceptInventoryToChat"))
+        {
+            FSCommon::report_to_nearby_chat(message);
+        }
+        if (gSavedSettings.getBOOL("FSShowAutoAcceptInventoryInNotifications"))
+        {
+            LLSD args;
+            args["MESSAGE"] = message;
+            LLNotificationsUtil::add("IMSystemMessageTip", args);
+        }
+    }
+
+private:
+    std::string mMessage;
+};
+
 void inventory_offer_handler(LLOfferInfo* info)
 {
     // If muted, don't even go through the messaging stuff.  Just curtail the offer here.
@@ -487,10 +531,13 @@ void inventory_offer_handler(LLOfferInfo* info)
     LLNotification::Params p;
 
 // [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    auto auto_accept_report = std::make_shared<FSAutoAcceptReport>();
+    bool wait_for_folder = false;
     if (bAutoAccept)
     {
         // There's no popup, so use the folder set for automatically accepted items (before the offer is accepted below)
-        info->acceptInFolder(LLUUID(gSavedPerAccountSettings.getString("InventoryOfferAutoAcceptFolder")));
+        wait_for_folder = info->acceptInFolder(LLUUID(gSavedPerAccountSettings.getString("InventoryOfferAutoAcceptFolder")),
+            [auto_accept_report](const LLUUID& folder_id) { auto_accept_report->show(folder_id); });
     }
     else
     {
@@ -634,16 +681,16 @@ void inventory_offer_handler(LLOfferInfo* info)
                 message_type = "InvOfferAutoAcceptUser";
             }
 
-            std::string inv_offer_message = LLTrans::getString(message_type, chat_args);
-            if (gSavedSettings.getBOOL("FSLogAutoAcceptInventoryToChat"))
+            auto_accept_report->setMessage(LLTrans::getString(message_type, chat_args));
+            if (wait_for_folder)
             {
-                FSCommon::report_to_nearby_chat(inv_offer_message);
+                // If the item takes too long to arrive, show the message without the folder
+                doAfterInterval([auto_accept_report]() { auto_accept_report->show(LLUUID::null); }, 15.f);
             }
-            if (gSavedSettings.getBOOL("FSShowAutoAcceptInventoryInNotifications"))
+            else
             {
-                LLSD args;
-                args["MESSAGE"] = inv_offer_message;
-                LLNotificationsUtil::add("IMSystemMessageTip", args);
+                const LLInventoryObject* inv_object = gInventory.getObject(info->mObjectID);
+                auto_accept_report->show(inv_object ? inv_object->getParentUUID() : info->mFolderID);
             }
 
             make_ui_sound("UISndInventoryOffer");

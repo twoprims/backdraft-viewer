@@ -615,11 +615,12 @@ static void move_to_folder(const LLUUID& idObject, const LLUUID& idFolder)
     }
 }
 
-LLAcceptInFolderTaskOffer::LLAcceptInFolderTaskOffer(const std::string& strDescription, const LLUUID& idTransaction, const LLUUID& idBaseFolder, const LLAcceptInSender& sender)
+LLAcceptInFolderTaskOffer::LLAcceptInFolderTaskOffer(const std::string& strDescription, const LLUUID& idTransaction, const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const folder_created_cb_t& cb)
     : LLAcceptInFolderOfferBase(idBaseFolder, sender)
     , LLInventoryObserver()
     , m_idTransaction(idTransaction)
     , m_strDescription(strDescription)
+    , m_MovedCallback(cb)
 {
 }
 
@@ -678,6 +679,10 @@ void LLAcceptInFolderTaskOffer::onDestinationCreated(const LLUUID& idFolder)
     {
         move_to_folder(idObject, idFolder);
     }
+    if (m_MovedCallback)
+    {
+        m_MovedCallback(idFolder);
+    }
     delete this;
 }
 
@@ -685,10 +690,11 @@ void LLAcceptInFolderTaskOffer::onDestinationCreated(const LLUUID& idFolder)
 // LLAcceptInFolderAgentOffer
 //
 
-LLAcceptInFolderAgentOffer::LLAcceptInFolderAgentOffer(const LLUUID& idInvObject, const LLUUID& idBaseFolder, const LLAcceptInSender& sender)
+LLAcceptInFolderAgentOffer::LLAcceptInFolderAgentOffer(const LLUUID& idInvObject, const LLUUID& idBaseFolder, const LLAcceptInSender& sender, const folder_created_cb_t& cb)
     : LLAcceptInFolderOfferBase(idBaseFolder, sender)
     , LLInventoryFetchItemsObserver(idInvObject)
     , m_idInvObject(idInvObject)
+    , m_MovedCallback(cb)
 {
 }
 
@@ -724,6 +730,10 @@ void LLAcceptInFolderAgentOffer::onDestinationCreated(const LLUUID& idFolder)
     if (!gInventory.isObjectDescendentOf(m_idInvObject, gInventory.findCategoryUUIDForType(LLFolderType::FT_TRASH)))
     {
         move_to_folder(m_idInvObject, idFolder);
+        if (m_MovedCallback)
+        {
+            m_MovedCallback(idFolder);
+        }
     }
     delete this;
 }
