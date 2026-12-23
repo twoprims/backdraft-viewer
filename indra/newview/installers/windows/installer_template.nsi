@@ -105,7 +105,12 @@ SetOverwrite on							# Overwrite files by default
 #AutoCloseWindow true					# After all files install, close window
 
 # Registry key paths, ours and Microsoft's
-!define LINDEN_KEY      "SOFTWARE\The Phoenix Firestorm Project"
+!define LINDEN_KEY      "SOFTWARE\Backdraft"
+# Per-user folder name. Must match APP_NAME in llcommon/indra_constants.h: the uninstaller
+# deletes these folders, so a wrong name here removes some other viewer's data.
+!define APPDATA_NAME    "Backdraft"
+# Must match sWindowClass in newview/llappviewer.h
+!define VIEWER_WINDOW   "Backdraft"
 !define INSTNAME_KEY    "${LINDEN_KEY}\${INSTNAME}"
 !define MSCURRVER_KEY   "SOFTWARE\Microsoft\Windows\CurrentVersion"
 !define MSNTCURRVER_KEY "SOFTWARE\Microsoft\Windows NT\CurrentVersion"
@@ -421,7 +426,8 @@ Call CheckCPUFlags							# Make sure we have SSE2 support
 ${If} ${ISAVX2} == 1
   Call CheckCPUFlagsAVX2
 ${Else}
-  Call CheckCPUFlagsAVX2_Prompt
+  # There is no separate AVX2 build of Backdraft to offer
+  #Call CheckCPUFlagsAVX2_Prompt
 ${EndIf}
 
 Call CheckWindowsVersion					# Don't install On unsupported systems
@@ -626,7 +632,7 @@ CreateShortCut	"$SMPROGRAMS\$INSTSHORTCUT\$INSTSHORTCUT.lnk" \
 
 WriteINIStr		"$SMPROGRAMS\$INSTSHORTCUT\SL Create Account.url" \
 				"InternetShortcut" "URL" \
-				"https://www.firestormviewer.org/join-secondlife/"
+				"https://join.secondlife.com/"
 WriteINIStr		"$SMPROGRAMS\$INSTSHORTCUT\SL Your Account.url" \
 				"InternetShortcut" "URL" \
 				"https://www.secondlife.com/account/"
@@ -668,10 +674,10 @@ WriteRegStr SHELL_CONTEXT "${INSTNAME_KEY}" "" "$INSTDIR"
 WriteRegStr SHELL_CONTEXT "${INSTNAME_KEY}" "Version" "${VERSION_LONG}"
 WriteRegStr SHELL_CONTEXT "${INSTNAME_KEY}" "Shortcut" "$INSTSHORTCUT"
 WriteRegStr SHELL_CONTEXT "${INSTNAME_KEY}" "Exe" "$VIEWER_EXE"
-WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "Publisher" "The Phoenix Firestorm Project, Inc."
-WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "URLInfoAbout" "https://www.firestormviewer.org"
-WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "URLUpdateInfo" "https://www.firestormviewer.org/downloads"
-WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "HelpLink" "https://www.firestormviewer.org/support"
+WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "Publisher" "Backdraft"
+WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "URLInfoAbout" "https://github.com/twoprims/backdraft-viewer"
+WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "URLUpdateInfo" "https://github.com/twoprims/backdraft-viewer/releases"
+WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "HelpLink" "https://github.com/twoprims/backdraft-viewer"
 WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "DisplayName" "$INSTNAME"
 WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninst.exe"'
 WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "DisplayVersion" "${VERSION_LONG}"
@@ -854,7 +860,7 @@ FunctionEnd
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 Function CloseSecondLife
   Push $0
-  FindWindow $0 "Second Life" ""
+  FindWindow $0 "${VIEWER_WINDOW}" ""
   IntCmp $0 0 DONE
   
   StrCmp $SKIP_DIALOGS "true" CLOSE
@@ -868,7 +874,7 @@ Function CloseSecondLife
     SendMessage $0 16 0 0
 
   LOOP:
-	  FindWindow $0 "Second Life" ""
+	  FindWindow $0 "${VIEWER_WINDOW}" ""
 	  IntCmp $0 0 SLEEP
 	  Sleep 500
 	  Goto LOOP
@@ -892,7 +898,7 @@ FunctionEnd
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 Function un.CloseSecondLife
   Push $0
-  FindWindow $0 "Second Life" ""
+  FindWindow $0 "${VIEWER_WINDOW}" ""
   IntCmp $0 0 DONE
   MessageBox MB_OKCANCEL $(CloseSecondLifeUnInstMB) IDOK CLOSE IDCANCEL CANCEL_UNINSTALL
 
@@ -904,7 +910,7 @@ Function un.CloseSecondLife
     SendMessage $0 16 0 0
 
   LOOP:
-	  FindWindow $0 "Second Life" ""
+	  FindWindow $0 "${VIEWER_WINDOW}" ""
 	  IntCmp $0 0 DONE
 	  Sleep 500
 	  Goto LOOP
@@ -994,12 +1000,13 @@ ClearErrors
 
 ifSilent Keep 0
   # Ask if user wants to keep data files or not
-  MessageBox MB_YESNO|MB_ICONQUESTION $(RemoveDataFilesMB) IDYES Remove IDNO Keep
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 $(RemoveDataFilesMB) IDYES Remove IDNO Keep
 
 Remove:
 Push $0
 Push $1
 Push $2
+Push $3
 
   DetailPrint $(DeleteDocumentAndSettingsDP)
 
@@ -1015,45 +1022,45 @@ Push $2
 # Required since ProfileImagePath is of type REG_EXPAND_SZ
     ExpandEnvStrings $2 $2
 
-# Delete files in \Users\<User>\AppData\Roaming\Firestorm
-# Remove all settings files but leave any other .txt files to preserve the chat logs
-    RMDir /r "$2\AppData\Roaming\Firestorm\logs"
-    RMDir /r "$2\AppData\Roaming\Firestorm\browser_profile"
-    RMDir /r "$2\AppData\Roaming\Firestorm\user_settings"
-    Delete  "$2\AppData\Roaming\Firestorm\*.xml"
-    Delete  "$2\AppData\Roaming\Firestorm\*.bmp"
-    Delete  "$2\AppData\Roaming\Firestorm\search_history.txt"
-    Delete  "$2\AppData\Roaming\Firestorm\plugin_cookies.txt"
-    Delete  "$2\AppData\Roaming\Firestorm\typed_locations.txt"
-# Delete files in \Users\<User>\AppData\Local\Firestorm
-    ${If} ${ISOPENSIM} == "0"
-        ${If} ${IS64BIT} == "0"
-            RMDir /r "$2\AppData\Local\Firestorm"				#Delete the Havok cache folder
-        ${Else}
-            RMDir /r "$2\AppData\Local\Firestorm_x64"			#Delete the OpenSim cache folder
-        ${EndIf}
+# Settings folder: remove settings but leave any other .txt files to preserve the chat logs
+    ${If} ${IS64BIT} == "1"
+        StrCpy $3 "$2\AppData\Roaming\${APPDATA_NAME}_x64"
     ${Else}
-        ${If} ${IS64BIT} == "0"
-            RMDir /r "$2\AppData\Local\FirestormOS"			#Delete the Havok cache folder
-        ${Else}
-            RMDir /r "$2\AppData\Local\FirestormOS_x64"		#Delete the OpenSim cache folder
-        ${EndIf}
+        StrCpy $3 "$2\AppData\Roaming\${APPDATA_NAME}"
     ${EndIf}
+    RMDir /r "$3\logs"
+    RMDir /r "$3\browser_profile"
+    RMDir /r "$3\user_settings"
+    Delete  "$3\*.xml"
+    Delete  "$3\*.bmp"
+    Delete  "$3\search_history.txt"
+    Delete  "$3\plugin_cookies.txt"
+    Delete  "$3\typed_locations.txt"
+# Cache folder
+    StrCpy $3 "$2\AppData\Local\${APPDATA_NAME}"
+    ${If} ${ISOPENSIM} == "1"
+        StrCpy $3 "$3OS"
+    ${EndIf}
+    ${If} ${IS64BIT} == "1"
+        StrCpy $3 "$3_x64"
+    ${EndIf}
+    RMDir /r "$3"
 
   CONTINUE:
     IntOp $0 $0 + 1
     Goto LOOP
   DONE:
 
+Pop $3
 Pop $2
 Pop $1
 Pop $0
 
-# Delete files in ProgramData\Firestorm
+# Delete files in ProgramData
 Push $0
   ReadRegStr $0 SHELL_CONTEXT "${MSCURRVER_KEY}\Explorer\Shell Folders" "Common AppData"
   StrCmp $0 "" +2
-  RMDir /r "$0\Firestorm"
+  RMDir /r "$0\${APPDATA_NAME}"
 Pop $0
 
 Keep:
@@ -1067,6 +1074,18 @@ FunctionEnd
 ;; Note:  You must list all files here, because we only want to delete our files,
 ;; not things users left in the program directory.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+# Another viewer may have registered itself since, so only remove a link handler that
+# still starts this install. The compared text is what the install section writes.
+!macro DeleteProtocolIfOurs PROTOCOL
+  Push $0
+  ReadRegStr $0 HKEY_CLASSES_ROOT "${PROTOCOL}\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\$VIEWER_EXE" -url "%1"'
+    DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\${PROTOCOL}"
+    DeleteRegKey HKEY_CLASSES_ROOT "${PROTOCOL}"
+  ${EndIf}
+  Pop $0
+!macroend
+
 Function un.ProgramFiles
 
 # This placeholder is replaced by the complete list of files to uninstall by viewer_manifest.py
@@ -1125,18 +1144,10 @@ ifSilent NoDelete 0
 	MessageBox MB_YESNO $(DeleteRegistryKeysMB) IDYES DeleteKeys IDNO NoDelete
 
 DeleteKeys:
-  DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\x-grid-info" # <FS:Ansariel> FIRE-30446: Register x-grid-info hypergrid protocol
-  DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\x-grid-location-info"
-  DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\secondlife"
-  DeleteRegKey HKEY_CLASSES_ROOT "x-grid-info" # <FS:Ansariel> FIRE-30446: Register x-grid-info hypergrid protocol
-  DeleteRegKey HKEY_CLASSES_ROOT "x-grid-location-info"
-  DeleteRegKey HKEY_CLASSES_ROOT "secondlife"
-  # <FS:Ansariel> Unregister hop:// protocol registry info
-  ${If} ${ISOPENSIM} == "1"
-    DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\hop"
-    DeleteRegKey HKEY_CLASSES_ROOT "hop"
-  ${EndIf}
-  # </FS:Ansariel>
+  !insertmacro DeleteProtocolIfOurs "x-grid-info"
+  !insertmacro DeleteProtocolIfOurs "x-grid-location-info"
+  !insertmacro DeleteProtocolIfOurs "secondlife"
+  !insertmacro DeleteProtocolIfOurs "hop"
 
 NoDelete:
 

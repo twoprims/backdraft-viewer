@@ -335,7 +335,7 @@ class ViewerManifest(LLManifest,FSViewerManifest):
         global CHANNEL_VENDOR_BASE
         # a standard map of strings for replacing in the templates
         #<FS:TS> tag "OS" after CHANNEL_VENDOR_BASE and before any suffix
-        channel_base = "Phoenix-" + CHANNEL_VENDOR_BASE
+        channel_base = CHANNEL_VENDOR_BASE
         if self.fs_is_opensim():
             channel_base = channel_base + "OS"
         #</FS:TS>
@@ -374,7 +374,9 @@ class ViewerManifest(LLManifest,FSViewerManifest):
 
         #<FS:ND> Don't separate name by whitespace. This break a lot of things in the old FS installer logic.
         #return CHANNEL_VENDOR_BASE + ' ' + app_suffix
-        return CHANNEL_VENDOR_BASE + app_suffix
+        # Local change: one plain name for the install folder and shortcuts
+        #return CHANNEL_VENDOR_BASE + app_suffix
+        return CHANNEL_VENDOR_BASE
         #</FS:ND>
 
     def exec_name(self):
@@ -971,6 +973,9 @@ class Windows_x86_64_Manifest(ViewerManifest):
         return result
         # </FS:Ansariel>
     def dl_url_from_channel(self):
+        # Local change: one download page for every channel
+        return 'https://github.com/twoprims/backdraft-viewer/releases'
+
         if self.channel_type() == 'release':
             return 'https://www.firestormviewer.org/choose-your-platform'
         elif self.channel_type() == 'beta':
