@@ -1,8 +1,15 @@
-<img align="left" width="100" height="100" src="indra/newview/icons/release/firestorm_256.png" alt="Backdraft logo"/>
+<p align="center">
+  <a href="https://backdraftviewer.app"><img src=".github/backdraft-banner.png" alt="Backdraft, a third-party viewer for Second Life"></a>
+</p>
+
+<p align="center">
+  <a href="https://backdraftviewer.app/#download"><b>Download</b></a> &nbsp;|&nbsp;
+  <a href="https://backdraftviewer.app/release-notes">Release notes</a> &nbsp;|&nbsp;
+  <a href="https://backdraftviewer.app/help">Help</a> &nbsp;|&nbsp;
+  <a href="https://backdraftviewer.app/verify">Check a download</a>
+</p>
 
 **Backdraft is a third-party viewer for Second Life, based on the [Firestorm](https://www.firestormviewer.org) viewer.**
-
-<br clear="left"/>
 
 ## What's different from Firestorm
 
