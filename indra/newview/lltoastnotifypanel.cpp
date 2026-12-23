@@ -48,6 +48,7 @@
 #include "fsfloaterim.h"
 #include "llmutelist.h"
 // </FS:Ansariel> [FS communication UI]
+#include "llpanelinventoryoffer.h" // [SL:KB] - Patch: Inventory-OfferToast
 
 const S32 BOTTOM_PAD = VPAD * 3;
 const S32 IGNORE_BTN_TOP_DELTA = 3*VPAD;//additional ignore_btn padding
@@ -165,7 +166,10 @@ LLToastNotifyPanel::~LLToastNotifyPanel()
         }
     }
 
-void LLToastNotifyPanel::updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, S32 h_pad)
+//void LLToastNotifyPanel::updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, S32 h_pad)
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+void LLToastNotifyPanel::updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, const std::vector<LLPanel*>& panels, S32 h_pad)
+// [/SL:KB]
 {
     S32 left = 0;
     //reserve place for ignore button
@@ -208,6 +212,18 @@ void LLToastNotifyPanel::updateButtonsLayout(const std::vector<index_button_pair
         left = btn_rect.mLeft + btn_rect.getWidth() + h_pad;
         mControlPanel->addChild(btn, -1);
     }
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    bottom_offset += BTN_HEIGHT + VPAD;
+    for (LLPanel* panel : panels)
+    {
+        LLRect panel_rect(panel->getRect());
+        panel_rect.setOriginAndSize(0, bottom_offset, max_width, panel_rect.getHeight());
+        panel->setShape(panel_rect);
+        mControlPanel->addChild(panel);
+        bottom_offset += panel_rect.getHeight() + VPAD;
+    }
+// [/SL:KB]
 
     U32 ignore_btn_width = 0;
     U32 mute_btn_pad = 0;
@@ -274,6 +290,14 @@ void LLToastNotifyPanel::onClickButton(void* data)
     {
         response[button_name] = true;
     }
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    if (const LLPanelInventoryOfferFolder* folder_panel = self->mControlPanel->findChild<LLPanelInventoryOfferFolder>("panel_offer_invfolder", true))
+    {
+        response["accept_in"] = folder_panel->getAcceptIn();
+        response["accept_in_folder"] = folder_panel->getSelectedFolder();
+    }
+// [/SL:KB]
 
     // disable all buttons
     self->mControlPanel->setEnabled(false);
@@ -384,10 +408,25 @@ void LLToastNotifyPanel::init( LLRect rect, bool show_images )
         std::vector<index_button_pair_t> buttons;
         buttons.reserve(mNumOptions);
         S32 buttons_width = 0;
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+        std::vector<LLPanel*> panels;
+        S32 panels_height = 0;
+// [/SL:KB]
         // create all buttons and accumulate they total width to reshape mControlPanel
         for (S32 i = 0; i < mNumOptions; i++)
         {
             LLSD form_element = form->getElement(i);
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+            if (form_element["type"].asString() == "panel")
+            {
+                if (LLPanel* panel = createPanel(form_element))
+                {
+                    panels.push_back(panel);
+                    panels_height += panel->getRect().getHeight() + VPAD;
+                }
+                continue;
+            }
+// [/SL:KB]
             if (form_element["type"].asString() != "button")
             {
                 // not a button.
@@ -449,7 +488,7 @@ void LLToastNotifyPanel::init( LLRect rect, bool show_images )
                 //reserve one row for the ignore_btn
                 button_rows++;
                 //calculate required panel height for scripdialog notification.
-                button_panel_height = button_rows * (BTN_HEIGHT + VPAD) + IGNORE_BTN_TOP_DELTA + BOTTOM_PAD;
+                button_panel_height = button_rows * (BTN_HEIGHT + VPAD) + panels_height + IGNORE_BTN_TOP_DELTA + BOTTOM_PAD;
             }
             else
             {
@@ -457,12 +496,12 @@ void LLToastNotifyPanel::init( LLRect rect, bool show_images )
                 //S32 button_rows = llceil(F32(buttons.size()) * (buttons_width + h_pad) / button_panel_width);
                 S32 button_rows = llceil(F32((buttons.size() - 1) * h_pad + buttons_width) / button_panel_width);
                 //calculate required panel height
-                button_panel_height = button_rows * (BTN_HEIGHT + VPAD) + BOTTOM_PAD;
+                button_panel_height = button_rows * (BTN_HEIGHT + VPAD) + panels_height + BOTTOM_PAD;
             }
 
             // we need to keep min width and max height to make visible all buttons, because width of the toast can not be changed
             adjustPanelForScriptNotice(button_panel_width, button_panel_height);
-            updateButtonsLayout(buttons, h_pad);
+            updateButtonsLayout(buttons, panels, h_pad);
             // save buttons for later use in disableButtons()
             //mButtons.assign(buttons.begin(), buttons.end());
         }
@@ -504,6 +543,24 @@ void LLToastNotifyPanel::init( LLRect rect, bool show_images )
         reshape(current_rect.getWidth(), current_rect.getHeight());
     }
 }
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+LLPanel* LLToastNotifyPanel::createPanel(const LLSD& form_element)
+{
+    LLPanel* panel = LLRegisterPanelClass::instance().createPanelClass(form_element["class"].asString());
+    if (panel)
+    {
+        const std::string panel_file = panel->getXMLFilename();
+        panel->setXMLFilename(LLStringUtil::null); // Prevent double-creating all our controls
+        panel->buildFromFile(panel_file);
+        if (LLPanelInventoryOfferFolder* folder_panel = dynamic_cast<LLPanelInventoryOfferFolder*>(panel))
+        {
+            folder_panel->setOfferPayload(mNotification->getPayload());
+        }
+    }
+    return panel;
+}
+// [/SL:KB]
 
 void LLToastNotifyPanel::deleteAllChildren()
 {

@@ -76,6 +76,9 @@ public:
 
 protected:
     LLButton* createButton(const LLSD& form_element, bool is_option);
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    LLPanel* createPanel(const LLSD& form_element);
+// [/SL:KB]
 
     // Used for callbacks
     struct InstanceAndS32
@@ -95,7 +98,11 @@ protected:
      * @param  h_pad horizontal space between buttons. It is depend on number of buttons.
      * @param buttons vector of button to be added.
      */
-    void updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, S32 h_pad);
+//    void updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, S32 h_pad);
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    // Panels go above the buttons
+    void updateButtonsLayout(const std::vector<index_button_pair_t>& buttons, const std::vector<LLPanel*>& panels, S32 h_pad);
+// [/SL:KB]
 
     /**
      * Disable specific button(s) based on notification name and clicked button

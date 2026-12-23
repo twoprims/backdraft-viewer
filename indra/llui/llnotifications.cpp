@@ -93,9 +93,20 @@ LLNotificationForm::FormInput::FormInput()
     value("value")
 {}
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+LLNotificationForm::FormPanel::FormPanel()
+:   type("type"),
+    class_name("class")
+{
+    // set type here so it gets serialized
+    type = "panel";
+}
+// [/SL:KB]
+
 LLNotificationForm::FormElement::FormElement()
 :   button("button"),
-    input("input")
+    input("input"),
+    panel("panel") // [SL:KB] - Patch: Inventory-OfferToast
 {}
 
 LLNotificationForm::FormElements::FormElements()

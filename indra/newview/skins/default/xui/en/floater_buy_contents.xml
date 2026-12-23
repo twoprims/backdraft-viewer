@@ -2,10 +2,10 @@
 <floater
  legacy_header_height="18"
  can_resize="true"
- height="290"
+ height="318"
  layout="topleft"
- min_height="150"
- min_width="224"
+ min_height="200"
+ min_width="280"
  name="floater_buy_contents"
  help_topic="floater_buy_contents"
  save_rect="true"
@@ -54,6 +54,15 @@
          name="text"
          relative_width="1" />
     </scroll_list>
+    <panel
+     class="panel_offer_invfolder"
+     follows="left|right|bottom"
+     height="23"
+     layout="topleft"
+     left="10"
+     name="panel_offer_invfolder"
+     right="-10"
+     top_pad="5" />
     <text
      icon_positioning="left"
      type="string"
@@ -65,7 +74,7 @@
      left="10"
      name="buy_text"
      text_color="White"
-     top="220"
+     top_pad="5"
      use_ellipses="true" 
      width="260">
         Buy for L$[AMOUNT] from [NAME]?

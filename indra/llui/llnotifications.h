@@ -210,10 +210,21 @@ public:
         FormInput();
     };
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    struct FormPanel : public LLInitParam::Block<FormPanel, FormElementBase>
+    {
+        Mandatory<std::string>  type;
+        Mandatory<std::string>  class_name;
+
+        FormPanel();
+    };
+// [/SL:KB]
+
     struct FormElement : public LLInitParam::ChoiceBlock<FormElement>
     {
         Alternative<FormButton> button;
         Alternative<FormInput>  input;
+        Alternative<FormPanel>  panel; // [SL:KB] - Patch: Inventory-OfferToast
 
         FormElement();
     };

@@ -41,6 +41,7 @@
 #include "llinventorybridge.h"
 #include "llinventorymodel.h"
 #include "llinventorypanel.h"
+#include "llpanelinventoryoffer.h" // [SL:KB] - Patch: Inventory-OfferToast
 #include "llpanelobjectinventory.h"
 #include "llfloaterreg.h"
 #include "llselectmgr.h"
@@ -126,6 +127,13 @@ void LLFloaterOpenObject::refresh()
         enabled = false;
     }
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    if (LLPanelInventoryOfferFolder* pFolderPanel = findChild<LLPanelInventoryOfferFolder>("panel_offer_invfolder", true))
+    {
+        pFolderPanel->setObjectId( ((node) && (node->getObject())) ? node->getObject()->getID() : LLUUID::null );
+    }
+// [/SL:KB]
+
     getChild<LLUICtrl>("object_name")->setTextArg("[DESC]", name);
     // <FS:Ansariel> Cinder's fly-out button
     //getChildView("copy_to_inventory_button")->setEnabled(enabled);
@@ -167,6 +175,21 @@ void LLFloaterOpenObject::moveToInventory(bool wear, bool replace)
 
     LLUUID object_id = object->getID();
     std::string name = node->mName;
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    if (const LLPanelInventoryOfferFolder* pFolderPanel = findChild<LLPanelInventoryOfferFolder>("panel_offer_invfolder", true))
+    {
+        const LLUUID idDestFolder = pFolderPanel->getSelectedFolder();
+        if (idDestFolder.notNull())
+        {
+            LLCreateAcceptInFolder::create(idDestFolder, LLAcceptInSender(node), [object_id, wear, replace](const LLUUID& idFolder)
+                {
+                    callbackCreateInventoryCategory(idFolder, object_id, wear, replace);
+                }, name);
+            return;
+        }
+    }
+// [/SL:KB]
 
     // Either create a sub-folder of clothing, or of the root folder.
     LLUUID parent_category_id;

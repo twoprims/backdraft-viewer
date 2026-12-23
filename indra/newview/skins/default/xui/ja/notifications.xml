@@ -39,7 +39,7 @@
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="BadInstallation">
-		[APP_NAME]のアップデート時にエラーが発生しました。[https://www.firestormviewer.org/downloads 最新バージョンのビューアをダウンロード]してください。
+		[APP_NAME]のアップデート時にエラーが発生しました。[https://backdraftviewer.app/#download 最新バージョンのビューアをダウンロード]してください。
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="FoundLegacyNsisInstallation">

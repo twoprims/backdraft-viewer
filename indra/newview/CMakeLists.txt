@@ -407,6 +407,8 @@ set(viewer_SOURCE_FILES
     llfloaternotificationsconsole.cpp
     llfloaternotificationstabbed.cpp
     llfloaterobjectweights.cpp
+    llfloaterofferinvfolderbrowse.cpp
+    llfloaterofferinvfolderconfig.cpp
     llfloateropenobject.cpp
     llfloatersimplesnapshot.cpp
     llfloaterpathfindingcharacters.cpp
@@ -614,6 +616,7 @@ set(viewer_SOURCE_FILES
     llpanelgroupnotices.cpp
     llpanelgrouproles.cpp
     llpanelhome.cpp
+    llpanelinventoryoffer.cpp
     llpanelland.cpp
     llpanellandaudio.cpp
     llpanellandmarkinfo.cpp
@@ -1292,6 +1295,8 @@ set(viewer_HEADER_FILES
     llfloaternotificationsconsole.h
     llfloaternotificationstabbed.h
     llfloaterobjectweights.h
+    llfloaterofferinvfolderbrowse.h
+    llfloaterofferinvfolderconfig.h
     llfloateropenobject.h
     llfloatersimplesnapshot.h
     llfloaterpathfindingcharacters.h
@@ -1488,6 +1493,7 @@ set(viewer_HEADER_FILES
     llpanelgroupnotices.h
     llpanelgrouproles.h
     llpanelhome.h
+    llpanelinventoryoffer.h
     llpanelland.h
     llpanellandaudio.h
     llpanellandmarkinfo.h

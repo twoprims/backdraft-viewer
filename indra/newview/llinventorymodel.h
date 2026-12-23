@@ -474,6 +474,10 @@ public:
                               const LLUUID& new_parent_id,
                               bool restamp);
 
+    // True if we moved this item or folder a moment ago. The server may still send us data it put together before the
+    // move, and the old parent folder in there shouldn't undo it.
+    bool wasMovedRecently(const LLUUID& object_id) const;
+
     // Marks links from a "possibly" broken list for a rebuild
     // clears the list
     void rebuildBrockenLinks();
@@ -660,6 +664,10 @@ private:
     broken_links_t mPossiblyBrockenLinks; // there can be multiple links per item
     changed_items_t mLinksRebuildList;
     boost::signals2::connection mBulkFecthCallbackSlot;
+
+    // When we last moved an item or folder (only the recent ones are kept)
+    void rememberMove(const LLUUID& object_id);
+    std::map<LLUUID, F64> mRecentMoves;
 
 // [SL:KB] - Patch: UI-Notifications | Checked: Catznip-6.5
     LLUUID mTransactionId;

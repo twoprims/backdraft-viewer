@@ -3234,8 +3234,8 @@ bool LLAppViewer::initConfiguration()
         if (gDirUtilp->fileExists(settings_file_list))
         {
             LL_ERRS() << "Cannot load default configuration file settings_files.xml. "
-                << "Please reinstall viewer from https://www.firestormviewer.org/choose-your-platform/ "
-                << "and contact https://www.firestormviewer.org/support if issue persists after reinstall. "
+                << "Please reinstall viewer from https://backdraftviewer.app/#download "
+                << "and contact https://backdraftviewer.app/help if issue persists after reinstall. "
                 << "Reason: " << (parse_error.empty() ? "unknown (file is present but could not be parsed)" : parse_error)
                 << ". Install type: " << run_context
                 << LL_ENDL;
@@ -3243,8 +3243,8 @@ bool LLAppViewer::initConfiguration()
         else
         {
             LL_ERRS() << "Default configuration file settings_files.xml not found. "
-                << "Please reinstall viewer from https://www.firestormviewer.org/choose-your-platform/ "
-                << "and contact https://www.firestormviewer.org/support if issue persists after reinstall. "
+                << "Please reinstall viewer from https://backdraftviewer.app/#download "
+                << "and contact https://backdraftviewer.app/help if issue persists after reinstall. "
                 << "Install type: " << run_context                << LL_ENDL;
         }
     }
@@ -6061,7 +6061,7 @@ void LLAppViewer::badNetworkHandler()
         "the issue. \n"
         " \n"
         "If the problem continues, see the Tech Support FAQ at: \n"
-        "www.firestormviewer.org/support";
+        "https://backdraftviewer.app/help";
     forceDisconnect(message.str());
 
     LLApp::instance()->writeMiniDump();

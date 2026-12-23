@@ -1271,6 +1271,11 @@ void AISUpdate::parseItem(const LLSD& item_map)
     {
         if (mFetch)
         {
+            if (curr_item && gInventory.wasMovedRecently(item_id))
+            {
+                // The reply may be from before the move
+                new_item->setParent(curr_item->getParentUUID());
+            }
             mItemsCreated[item_id] = new_item;
             new_item->setComplete(true);
 
@@ -1430,6 +1435,14 @@ void AISUpdate::parseCategory(const LLSD& category_map, S32 depth)
 
         if (mFetch)
         {
+            if (curr_cat && gInventory.wasMovedRecently(category_id)
+                && new_cat->getParentUUID() != curr_cat->getParentUUID())
+            {
+                // The reply may be from before the move
+                LL_INFOS("Inventory") << "Ignoring the old parent folder of recently moved folder " << category_id << LL_ENDL;
+                new_cat->setParent(curr_cat->getParentUUID());
+            }
+
             uuid_int_map_t::const_iterator lookup_it = mCatDescendentsKnown.find(category_id);
             if (mCatDescendentsKnown.end() != lookup_it)
             {

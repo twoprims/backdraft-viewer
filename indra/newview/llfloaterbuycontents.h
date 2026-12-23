@@ -57,6 +57,7 @@ protected:
         void* data) override;
 
     void onClickBuy();
+    void buyIntoFolder(const LLUUID& category_id); // [SL:KB] - Patch: Inventory-OfferToast
     void onClickCancel();
 
 protected:

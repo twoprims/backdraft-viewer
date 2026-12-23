@@ -1932,6 +1932,7 @@ void LLInventoryModel::changeItemParent(LLViewerInventoryItem* item,
 
         LLPointer<LLViewerInventoryItem> new_item = new LLViewerInventoryItem(item);
         new_item->setParent(new_parent_id);
+        rememberMove(new_item->getUUID());
         new_item->updateParentOnServer(restamp);
         updateItem(new_item);
         notifyObservers();
@@ -1978,9 +1979,25 @@ void LLInventoryModel::changeCategoryParent(LLViewerInventoryCategory* cat,
 
     LLPointer<LLViewerInventoryCategory> new_cat = new LLViewerInventoryCategory(cat);
     new_cat->setParent(new_parent_id);
+    rememberMove(new_cat->getUUID());
     new_cat->updateParentOnServer(restamp);
     updateCategory(new_cat);
     notifyObservers();
+}
+
+static const F64 RECENT_MOVE_SECONDS = 20.0;
+
+void LLInventoryModel::rememberMove(const LLUUID& object_id)
+{
+    const F64 now = LLTimer::getTotalSeconds();
+    std::erase_if(mRecentMoves, [now](const auto& move) { return now - move.second > RECENT_MOVE_SECONDS; });
+    mRecentMoves[object_id] = now;
+}
+
+bool LLInventoryModel::wasMovedRecently(const LLUUID& object_id) const
+{
+    const auto it = mRecentMoves.find(object_id);
+    return (it != mRecentMoves.end()) && (LLTimer::getTotalSeconds() - it->second <= RECENT_MOVE_SECONDS);
 }
 
 void LLInventoryModel::rebuildBrockenLinks()
@@ -4326,6 +4343,10 @@ void LLInventoryModel::processBulkUpdateInventory(LLMessageSystem* msg, void**)
             LLViewerInventoryCategory* folderp = gInventory.getCategory(tfolder->getUUID());
             if(folderp)
             {
+                if (gInventory.wasMovedRecently(folderp->getUUID()))
+                {
+                    tfolder->setParent(folderp->getParentUUID());
+                }
                 if (folderp->getVersion() != LLViewerInventoryCategory::VERSION_UNKNOWN)
                 {
                     if (tfolder->getParentUUID() == folderp->getParentUUID())
@@ -4403,6 +4424,10 @@ void LLInventoryModel::processBulkUpdateInventory(LLMessageSystem* msg, void**)
             LLViewerInventoryItem* itemp = gInventory.getItem(titem->getUUID());
             if(itemp)
             {
+                if (gInventory.wasMovedRecently(itemp->getUUID()))
+                {
+                    titem->setParent(itemp->getParentUUID());
+                }
                 if(titem->getParentUUID() == itemp->getParentUUID())
                 {
                     update[titem->getParentUUID()];
