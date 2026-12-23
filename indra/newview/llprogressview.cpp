@@ -489,9 +489,11 @@ void LLProgressView::initLogos()
 {
     mLogosList.clear();
 
+    // Local change: Vivox is not shipped, so its logo is gone too. The panel is
+    // hidden when there are no logos.
+#if defined(LL_FMODSTUDIO) || defined(LL_HAVOK)
     const U8 image_codec = IMG_CODEC_PNG;
     const LLRectf default_clip(0.f, 1.f, 1.f, 0.f);
-    const S32 default_height = 28;
     const S32 default_pad = 15;
 
     S32 icon_width, icon_height;
@@ -537,15 +539,7 @@ void LLProgressView::initLogos()
 
     texture_start_x += icon_width + default_pad;
 #endif //LL_HAVOK
-
-    // 108x41
-    icon_width = 74;
-    icon_height = default_height;
-    loadLogo(temp_str + "vivox_logo.png",
-        image_codec,
-        LLRect(texture_start_x, texture_start_y + icon_height, texture_start_x + icon_width, texture_start_y),
-        default_clip,
-        default_clip);
+#endif // LL_FMODSTUDIO || LL_HAVOK
 }
 
 void LLProgressView::initStartTexture(S32 location_id, bool is_in_production)

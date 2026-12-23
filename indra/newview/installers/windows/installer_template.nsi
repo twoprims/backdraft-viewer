@@ -1075,13 +1075,18 @@ FunctionEnd
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 # Another viewer may have registered itself since, so only remove a link handler that
 # still starts this install. The compared text is what the install section writes.
+# The per-user and PC-wide entries are checked separately, because HKEY_CLASSES_ROOT
+# merges them: a per-user Backdraft entry can sit on top of another viewer's.
+!macro DeleteProtocolIfOursIn ROOT PROTOCOL
+  ReadRegStr $0 ${ROOT} "SOFTWARE\Classes\${PROTOCOL}\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\$VIEWER_EXE" -url "%1"'
+    DeleteRegKey ${ROOT} "SOFTWARE\Classes\${PROTOCOL}"
+  ${EndIf}
+!macroend
 !macro DeleteProtocolIfOurs PROTOCOL
   Push $0
-  ReadRegStr $0 HKEY_CLASSES_ROOT "${PROTOCOL}\shell\open\command" ""
-  ${If} $0 == '"$INSTDIR\$VIEWER_EXE" -url "%1"'
-    DeleteRegKey SHELL_CONTEXT "SOFTWARE\Classes\${PROTOCOL}"
-    DeleteRegKey HKEY_CLASSES_ROOT "${PROTOCOL}"
-  ${EndIf}
+  !insertmacro DeleteProtocolIfOursIn HKEY_CURRENT_USER "${PROTOCOL}"
+  !insertmacro DeleteProtocolIfOursIn HKEY_LOCAL_MACHINE "${PROTOCOL}"
   Pop $0
 !macroend
 
