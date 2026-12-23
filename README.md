@@ -6,6 +6,7 @@
 
 ## What's different from Firestorm
 
+- **Inventory sorting.** Choose the folder when you accept, buy or unpack something, or set one for automatically accepted items. Subfolders can be named after the date, the region or the sender, and nearby chat shows where automatically accepted items went. Based on "Accept in" from the Catznip viewer, by Kitty Barnett.
 - **Its own name, artwork and settings.** Backdraft installs next to Firestorm and keeps its settings, cache and logs in separate folders.
 - **No startup downloads from Firestorm's servers.** Firestorm's online data, such as client tags, agent lists, script libraries and the grid list, is no longer fetched.
 - **Linden Lab's login page and grid status feed** are used in place of Firestorm's.
