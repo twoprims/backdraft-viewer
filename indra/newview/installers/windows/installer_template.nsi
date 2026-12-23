@@ -145,9 +145,8 @@ SetOverwrite on							# Overwrite files by default
 UninstallText $(UninstallTextMsg)
 DirText $(DirectoryChooseTitle) $(DirectoryChooseSetup)
 # <FS:TJ> Keep Vivox only for OpenSim viewers
-!if ${ISOPENSIM} == "1"
-!insertmacro MUI_PAGE_LICENSE "VivoxAUP.txt"
-!endif
+# Local change: Vivox is not shipped, so its terms page is not shown.
+#!insertmacro MUI_PAGE_LICENSE "VivoxAUP.txt"
 # </FS:TJ>
 ##!insertmacro MULTIUSER_PAGE_INSTALLMODE
 !define MUI_PAGE_CUSTOMFUNCTION_PRE dirPre

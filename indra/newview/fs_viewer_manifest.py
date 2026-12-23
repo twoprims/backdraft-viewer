@@ -21,6 +21,10 @@ class FSViewerManifest:
 
     def fs_is_opensim(self):
         return self.args['viewer_flavor'] == 'oss' #Havok would be hvk
+    def fs_include_vivox(self):
+        # Local change: the Vivox license only allows distribution with written consent.
+        # Second Life uses WebRTC voice. Only OpenSim grids still on Vivox lose voice.
+        return False
     def fs_is_avx2(self):
         return self.args['avx2'] == 'ON' 
 
@@ -91,7 +95,7 @@ class FSViewerManifest:
             self.args['configuration'] + "\\llplugin\\dullahan_host.exe",
             self.args['configuration'] + "\\" + self.final_exe()
         ]
-        if self.fs_is_opensim():
+        if self.fs_include_vivox():
             executable_paths.append(self.args['configuration'] + "\\SLVoice.exe")
 
         if not signtool_path or not codesigning_dlib_path:

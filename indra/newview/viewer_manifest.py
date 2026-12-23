@@ -732,7 +732,7 @@ class Windows_x86_64_Manifest(ViewerManifest):
             self.path("SDL3.dll")
 
             # <FS:TJ> Keep Vivox only for OpenSim viewers
-            if self.fs_is_opensim():
+            if self.fs_include_vivox():
                 # SLVoice executable
                 with self.prefix(src=os.path.join(pkgdir, 'bin', 'release')):
                     self.path("SLVoice.exe")
@@ -772,7 +772,7 @@ class Windows_x86_64_Manifest(ViewerManifest):
         with self.prefix(src=pkgdir):
             self.path("ca-bundle.crt")
         # <FS:TJ> Keep Vivox only for OpenSim viewers
-        if self.fs_is_opensim():
+        if self.fs_include_vivox():
             self.path("VivoxAUP.txt")
         # </FS:TJ>
 
@@ -1616,7 +1616,7 @@ class Darwin_x86_64_Manifest(ViewerManifest):
                 self.path("cube.dae")
 
                 # <FS:TJ> Keep Vivox only for OpenSim viewers
-                if self.fs_is_opensim():
+                if self.fs_include_vivox():
                     self.path("VivoxAUP.txt")
                 # </FS:TJ>
                 self.path("LGPL-license.txt")
@@ -1690,7 +1690,7 @@ class Darwin_x86_64_Manifest(ViewerManifest):
                     dylibs += path_optional(os.path.join(relpkgdir, libfile), libfile)
 
                 # <FS:TJ> Keep Vivox only for OpenSim viewers
-                if self.fs_is_opensim():
+                if self.fs_include_vivox():
                     # SLVoice executable
                     with self.prefix(src=os.path.join(pkgdir, 'bin', 'release')):
                         self.path("SLVoice")
@@ -1942,7 +1942,7 @@ class Darwin_x86_64_Manifest(ViewerManifest):
                             tmp_app_path,
                             ]
                         # <FS:TJ> Keep Vivox only for OpenSim viewers
-                        if self.fs_is_opensim():
+                        if self.fs_include_vivox():
                             deep_sign.insert(-1, resources + "SLVoice")
                         # </FS:TJ>
                         for attempt in range(3):
@@ -2160,7 +2160,7 @@ class LinuxManifest(ViewerManifest):
 
         self.path("licenses-linux.txt","licenses.txt")
         # <FS:TJ> Keep Vivox only for OpenSim viewers
-        if self.fs_is_opensim():
+        if self.fs_include_vivox():
             self.path("VivoxAUP.txt")
         # </FS:TJ>
         self.path("LGPL-license.txt")
@@ -2322,7 +2322,7 @@ class LinuxManifest(ViewerManifest):
                 self.path(libfile)
 
         # <FS:TJ> Keep Vivox only for OpenSim viewers
-        if self.fs_is_opensim():
+        if self.fs_include_vivox():
             # Vivox runtimes
             # currently, the 32-bit ones will work with a 64-bit client.
             with self.prefix(src=os.path.join(pkgdir, 'bin32' ), dst="bin"):
