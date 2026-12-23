@@ -1,0 +1,80 @@
+name: Sync from Firestorm
+
+# Keeps "master" as an exact copy of Firestorm's master branch, and opens a pull
+# request into the default branch when there is new code. Nothing is merged automatically.
+#
+# Setup:
+# - The default branch must be the Backdraft branch (schedules only run from there).
+# - Secret SYNC_DEPLOY_KEY: private half of a deploy key with write access. The built-in
+#   token cannot push commits that change workflow files, which Firestorm's often do.
+# - Settings > Actions > General: allow GitHub Actions to create pull requests.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 9 * * *"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: backdraft-sync
+
+jobs:
+  sync:
+    if: github.repository != 'FirestormViewer/phoenix-firestorm'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          ssh-key: ${{ secrets.SYNC_DEPLOY_KEY }}
+
+      - name: Update master and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE" = master ]; then
+            echo "::error::Set the default branch to the Backdraft branch first."
+            exit 1
+          fi
+
+          git fetch --no-tags https://github.com/FirestormViewer/phoenix-firestorm.git master
+          new=$(git rev-parse FETCH_HEAD)
+
+          # Not forced: this fails if master ever has commits that Firestorm's does not.
+          git push origin "$new:refs/heads/master"
+
+          if git merge-base --is-ancestor "$new" HEAD; then
+            echo "Already up to date with Firestorm."
+            exit 0
+          fi
+
+          count=$(git rev-list --count "HEAD..$new")
+          urls=$(git diff "HEAD...$new" -- indra | grep -a -E '^\+.*(phoenixviewer\.com|firestormviewer\.org)' | cut -c1-200 | head -n 40 || true)
+          {
+            echo "$count new commits from Firestorm's master branch."
+            echo
+            echo "Use a merge commit, not squash or rebase, so later syncs stay clean."
+            echo
+            if [ -n "$urls" ]; then
+              echo "**Check these:** new lines that mention Firestorm's servers."
+              echo
+              printf '%s\n' "$urls" | sed 's/^/    /'
+            else
+              echo "No new lines mention Firestorm's servers."
+            fi
+          } > "$RUNNER_TEMP/body.md"
+
+          # Always pass --repo: in a fork, gh can otherwise pick Firestorm's repository.
+          pr=$(gh pr list --repo "$REPO" --base "$BASE" --head master --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --repo "$REPO" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --repo "$REPO" --base "$BASE" --head master --title "Merge new Firestorm code" --body-file "$RUNNER_TEMP/body.md"
+          fi
