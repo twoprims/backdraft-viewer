@@ -1373,6 +1373,30 @@ std::string LLUrlEntryPlace::getLabel(const std::string &url, const LLUrlLabelCa
     LLURI uri(url);
     std::string location = unescapeUrl(uri.hostName());
     LLSD path_array = uri.pathArray();
+
+    // <Kitely> OpenSim uses hop:// addresses, which include the grid name. E.g.:
+    // hop://grid.example.com:8002/Region/X/Y/Z. If it's the current grid then return a simplified
+    // label like in SL, e.g. "Region (X,Y,Z)".
+    if (uri.scheme() == "hop")
+    {
+        static LLUICachedControl<std::string> current_grid("CurrentGrid", "");
+        if (path_array.size() < 3 || LLStringUtil::compareInsensitive(uri.hostNameAndPort(), current_grid()) != 0)
+        {
+            // Different grid, so display the full hop:// address
+            return url;
+        }
+
+        // Location is in the current grid, so display a simplified label
+        location = unescapeUrl(path_array[0].asString());
+        LLSD coords = LLSD::emptyArray();
+        for (size_t i = 1; i < path_array.size(); ++i)
+        {
+            coords.append(path_array[i]);
+        }
+        path_array = coords;
+    }
+    // </Kitely>
+
     auto path_parts = path_array.size();
     if (path_parts == 3)
     {
@@ -1532,6 +1556,33 @@ std::string LLUrlEntryTeleport::getLocation(const std::string &url) const
     // return the part of the Url after ///app/teleport
     return ::getStringAfterToken(url, "app/teleport/");
 }
+
+// <FS:Trish> Camera links
+///
+/// FSUrlEntryCamera Describes a camera link, e.g.
+/// secondlife:///app/camera/Clawed/93.08/215.72/34.50?focus=102.30,215.55,31.44&fov=60.0
+///
+FSUrlEntryCamera::FSUrlEntryCamera()
+{
+    mPattern = boost::regex(APP_HEADER_REGEX "/camera/\\S+",
+                            boost::regex::perl|boost::regex::icase);
+    mMenuName = "menu_url_slapp.xml";
+    mTooltip = LLTrans::getString("TooltipFSUrlEntryCamera");
+}
+
+std::string FSUrlEntryCamera::getLabel(const std::string &url, const LLUrlLabelCallback &cb)
+{
+    // The label names the region only; The rest means nothing to the viewer
+    LLURI uri(url);
+    LLSD path_array = uri.pathArray();
+    std::string label = LLTrans::getString("FSUrlEntryCameraLabel");
+    if (path_array.size() >= 3)
+    {
+        label += " " + unescapeUrl(path_array[2].asString());
+    }
+    return label;
+}
+// </FS:Trish>
 
 // <FS:Ansariel> Wear folder SLUrl
 ///

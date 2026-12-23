@@ -110,6 +110,7 @@ set(viewer_SOURCE_FILES
     fsavatarrenderpersistence.cpp
     fsavatarsearchmenu.cpp
     fsblocklistmenu.cpp
+    fscameralinks.cpp
     fschathistory.cpp
     fschatoptionsmenu.cpp
     fscommon.cpp
@@ -120,12 +121,14 @@ set(viewer_SOURCE_FILES
     fsexportperms.cpp
     fsfloateraddtocontactset.cpp
     fsfavoritegroups.cpp
+    fspinnedfriends.cpp
     fsinventorycustomtabs.cpp
     fsfloaterassetblacklist.cpp
     fsfloateravataralign.cpp
     fsfloateravatarrendersettings.cpp
     fsfloaterbigpreview.cpp
     fsfloaterblocklist.cpp
+    fsfloatercamerabookmarks.cpp
     fsfloatercontacts.cpp
     fsfloatercontactsetconfiguration.cpp
     fsfloaterexport.cpp
@@ -176,6 +179,7 @@ set(viewer_SOURCE_FILES
     fspanelradar.cpp
     fsparticipantlist.cpp
     fspose.cpp
+    fsposehistory.cpp
     fsposeranimator.cpp
     fsposestate.cpp
     fsposingmotion.cpp
@@ -188,6 +192,7 @@ set(viewer_SOURCE_FILES
     fsscriptlibrary.cpp
     fsscrolllistctrl.cpp
     fsslurlcommand.cpp
+    fstoolhudmove.cpp
     fsvirtualtrackpad.cpp
     fsworldmapmessage.cpp
     lggbeamcolormapfloater.cpp
@@ -987,6 +992,7 @@ set(viewer_HEADER_FILES
     fsavatarrenderpersistence.h
     fsavatarsearchmenu.h
     fsblocklistmenu.h
+    fscameralinks.h
     fschathistory.h
     fschatoptionsmenu.h
     fschatparticipants.h
@@ -999,11 +1005,13 @@ set(viewer_HEADER_FILES
     fsexportperms.h
     fsfloateraddtocontactset.h
     fsfavoritegroups.h
+    fspinnedfriends.h
     fsinventorycustomtabs.h
     fsfloaterassetblacklist.h
     fsfloateravatarrendersettings.h
     fsfloaterbigpreview.h
     fsfloaterblocklist.h
+    fsfloatercamerabookmarks.h
     fsfloatercontacts.h
     fsfloatercontactsetconfiguration.h
     fsfloaterexport.h
@@ -1057,6 +1065,7 @@ set(viewer_HEADER_FILES
     fspanelradar.h
     fsparticipantlist.h
     fspose.h
+    fsposehistory.h
     fsposeranimator.h
 	fsposestate.h
     fsposingmotion.h
@@ -1070,6 +1079,7 @@ set(viewer_HEADER_FILES
     fsscrolllistctrl.h
     fsslurl.h
     fsslurlcommand.h
+    fstoolhudmove.h
     fsvirtualtrackpad.h
     fsworldmapmessage.h
     lggbeamcolormapfloater.h
@@ -2338,7 +2348,7 @@ list(APPEND viewer_SOURCE_FILES ${viewer_PY_SCRIPTS})
 # </FS:Ansariel>
 
 # <FS:AR> Add Poser Presets
-file(GLOB viewer_POSER_PRESET_FILES poses/hand_presets/*.xml)
+file(GLOB viewer_POSER_PRESET_FILES app_settings/poses/hand_presets/*.xml app_settings/poses/face_presets/*.xml)
 source_group("Poser Presets" FILES ${viewer_POSER_PRESET_FILES})
 set_source_files_properties(${viewer_POSER_PRESET_FILES}
                             PROPERTIES HEADER_FILE_ONLY TRUE)

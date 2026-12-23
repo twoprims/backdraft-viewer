@@ -90,8 +90,10 @@ if [ -z "$(xdg-mime query default x-scheme-handler/secondlife 2>/dev/null)" ]; t
     ./etc/register_secondlifeprotocol.sh
 fi
 
+# <FS:Beq> [FIRE-37144] Install the menu entry from install.sh or on explicit request.
 # Re-register the application with the desktop system every launch, for now.
-./etc/refresh_desktop_app_entry.sh
+# ./etc/refresh_desktop_app_entry.sh
+# </FS:Beq>
 
 ## Before we mess with LD_LIBRARY_PATH, save the old one to restore for
 ##  subprocesses that care.
