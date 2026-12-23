@@ -45,6 +45,7 @@
 #include "llnotificationsutil.h"
 #include "llnotificationmanager.h"
 #include "llpanelgroup.h"
+#include "llpanelinventoryoffer.h" // [SL:KB] - Patch: Inventory-OfferToast
 #include "llregex.h"
 #include "llregionhandle.h"
 #include "llsdserialize.h"
@@ -484,6 +485,27 @@ void inventory_offer_handler(LLOfferInfo* info)
     args["ITEM_SLURL"] = LLSLURL("inventory", info->mObjectID, verb.c_str()).getSLURLString();
 
     LLNotification::Params p;
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    if (bAutoAccept)
+    {
+        // There's no popup, so use the folder set for automatically accepted items (before the offer is accepted below)
+        info->acceptInFolder(LLUUID(gSavedPerAccountSettings.getString("InventoryOfferAutoAcceptFolder")));
+    }
+    else
+    {
+        if ( (LLAssetType::AT_OBJECT != info->mType) && (LLAssetType::AT_CATEGORY != info->mType) )
+        {
+            // Notecards, landmarks and such go to their usual folder unless the user says otherwise
+            payload["accept_in"] = false;
+        }
+        if (info->mFromObjectID.notNull())
+        {
+            payload["from_object_id"] = info->mFromObjectID;
+            payload["from_object_folder_id"] = info->mFromObjectFolderID;
+        }
+    }
+// [/SL:KB]
 
     // Object -> Agent Inventory Offer
     if (info->mFromObject && !bAutoAccept)
@@ -1675,6 +1697,27 @@ void LLIMProcessing::processNewMessage(LLUUID from_id,
                 }
                 info->mObjectID = LLUUID::null;
                 info->mFromObject = true;
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+                // Find our own object, so the item can go where the object came from
+                std::list<LLViewerObject*> own_objects;
+                if ( (from_id == gAgentID) && (gAgent.getRegion()) && (region_id == gAgent.getRegion()->getRegionID()) &&
+                     (gObjectList.findOwnObjects(region_id, position, own_objects)) )
+                {
+                    info->mFromObjectID = own_objects.front()->getRootEdit()->getID();
+                    for (LLViewerObject* own_object : own_objects)
+                    {
+                        LLViewerObject* root_object = own_object->getRootEdit();
+                        bool found = false;
+                        const LLUUID folder_id = LLPanelInventoryOfferFolder::getFolderFromObject(root_object, name, &found);
+                        if (found)
+                        {
+                            info->mFromObjectID = root_object->getID();
+                            info->mFromObjectFolderID = folder_id;
+                            break;
+                        }
+                    }
+                }
+// [/SL:KB]
             }
 
             info->mIM = dialog;

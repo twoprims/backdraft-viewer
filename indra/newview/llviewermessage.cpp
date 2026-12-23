@@ -80,6 +80,7 @@
 #include "llmarketplacefunctions.h"
 #include "llnotifications.h"
 #include "llnotificationsutil.h"
+#include "llpanelinventoryoffer.h" // [SL:KB] - Patch: Inventory-OfferToast
 #include "llpanelgrouplandmoney.h"
 #include "llpanelmaininventory.h"
 #include "llrecentpeople.h"
@@ -1698,6 +1699,10 @@ LLOfferInfo::LLOfferInfo(const LLSD& sd)
     mDesc = sd["description"].asString();
     mHost = LLHost(sd["sender"].asString());
     mPersist = sd["persist"].asBoolean();
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    mFromObjectID = sd["from_object_id"].asUUID();
+    mFromObjectFolderID = sd["from_object_folder_id"].asUUID();
+// [/SL:KB]
 }
 
 LLOfferInfo::LLOfferInfo(const LLOfferInfo& info)
@@ -1714,6 +1719,10 @@ LLOfferInfo::LLOfferInfo(const LLOfferInfo& info)
     mDesc = info.mDesc;
     mHost = info.mHost;
     mPersist = info.mPersist;
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    mFromObjectID = info.mFromObjectID;
+    mFromObjectFolderID = info.mFromObjectFolderID;
+// [/SL:KB]
 }
 
 LLSD LLOfferInfo::asLLSD()
@@ -1732,6 +1741,10 @@ LLSD LLOfferInfo::asLLSD()
     sd["description"] = mDesc;
     sd["sender"] = mHost.getIPandPort();
     sd["persist"] = mPersist;
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    sd["from_object_id"] = mFromObjectID;
+    sd["from_object_folder_id"] = mFromObjectFolderID;
+// [/SL:KB]
     return sd;
 }
 
@@ -1739,6 +1752,35 @@ void LLOfferInfo::fromLLSD(const LLSD& params)
 {
     *this = params;
 }
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+void LLOfferInfo::acceptInFolder(const LLUUID& idDestFolder)
+{
+    if (!LLAcceptInFolder::isUsable(idDestFolder))
+    {
+        return;
+    }
+
+    if (IM_TASK_INVENTORY_OFFERED == mIM)
+    {
+        mFolderID = idDestFolder;
+        gInventory.addObserver(new LLAcceptInFolderTaskOffer(mDesc, mTransactionID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup)));
+    }
+    else if (IM_INVENTORY_OFFERED == mIM)
+    {
+        LLAcceptInFolderAgentOffer* pOffer = new LLAcceptInFolderAgentOffer(mObjectID, idDestFolder, LLAcceptInSender(mFromID, mFromGroup, mFromName));
+        pOffer->start();
+    }
+}
+
+void LLOfferInfo::acceptInFolder(const LLSD& response)
+{
+    if (response["accept_in"].asBoolean())
+    {
+        acceptInFolder(response["accept_in_folder"].asUUID());
+    }
+}
+// [/SL:KB]
 
 void LLOfferInfo::sendReceiveResponse(bool accept, const LLUUID &destination_folder_id)
 {
@@ -1944,6 +1986,12 @@ bool LLOfferInfo::inventory_offer_callback(const LLSD& notification, const LLSD&
                         gInventory.addObserver(pOfferObserver);
                 }
 // [/RLVa:KB]
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+                else
+                {
+                    acceptInFolder(response);
+                }
+// [/SL:KB]
 
                 // <FS:Ansariel> FIRE-3234: Ask if items should be previewed;
                 // ShowOfferedInventory is always true anyway - instead there is
@@ -2046,6 +2094,12 @@ bool LLOfferInfo::inventory_offer_callback(const LLSD& notification, const LLSD&
                     gInventory.addObserver(pOfferObserver);
             }
 // [/RLVa:KB]
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+            else
+            {
+                acceptInFolder(response);
+            }
+// [/SL:KB]
 
             if (gSavedSettings.getBOOL("FSUseLegacyInventoryAcceptMessages") && button == IOR_ACCEPT)
             {
@@ -2288,6 +2342,12 @@ bool LLOfferInfo::inventory_task_offer_callback(const LLSD& notification, const 
                 }
             }
 // [/RLVa:KB]
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+            else if (IM_TASK_INVENTORY_OFFERED == mIM)
+            {
+                acceptInFolder(response);
+            }
+// [/SL:KB]
 
             destination = mFolderID;
             //don't spam user if flooded

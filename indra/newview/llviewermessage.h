@@ -266,6 +266,11 @@ public:
     std::string mDesc;
     LLHost mHost;
     bool mPersist;
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    // Only set for offers from your own objects, and the folder only if we know where the object came from
+    LLUUID mFromObjectID;
+    LLUUID mFromObjectFolderID;
+// [/SL:KB]
 
     // LLNotificationResponderInterface implementation
     /*virtual*/ LLSD asLLSD();
@@ -275,6 +280,14 @@ public:
     void send_auto_receive_response() { sendReceiveResponse(true, mFolderID); }
     // <FS:Ansariel> Optional V1-like inventory accept messages
     void send_decline_response(void);
+
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    // Sends what's being offered to a folder (and its subfolder, if it has one). For something offered by an object
+    // this has to happen before the offer is accepted.
+    void acceptInFolder(const LLUUID& idDestFolder);
+    // Same, for the folder the user picked in the popup
+    void acceptInFolder(const LLSD& response);
+// [/SL:KB]
 
     // TODO - replace all references with handleRespond()
     bool inventory_offer_callback(const LLSD& notification, const LLSD& response);

@@ -66,6 +66,7 @@ protected:
     void showViews(bool show);
 
     void onClickBuy();
+    void buyIntoFolder(const LLUUID& category_id); // [SL:KB] - Patch: Inventory-OfferToast
     void onClickCancel();
 
 private:

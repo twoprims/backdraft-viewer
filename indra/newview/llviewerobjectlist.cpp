@@ -1651,6 +1651,30 @@ void LLViewerObjectList::killAnimatedObjects()
 }
 // </FS:Beq>
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+bool LLViewerObjectList::findOwnObjects(const LLUUID& region_id, const LLVector3& region_pos, std::list<LLViewerObject*>& object_list) const
+{
+    object_list.clear();
+    for (const auto& itObj : mObjects)
+    {
+        LLViewerObject* pObj = itObj.get();
+        if ( (!pObj) || (pObj->isDead()) || (!pObj->permYouOwner()) || (!pObj->getRegion()) || (pObj->getRegion()->getRegionID() != region_id) )
+            continue;
+
+        bool fMatch = dist_vec(pObj->getPositionRegion(), region_pos) < F_ALMOST_ZERO;
+        if ( (!fMatch) && (pObj->isAttachment()) && (isAgentAvatarValid()) && ((!pObj->isDrawableState(LLDrawable::RIGGED)) || (!pObj->isRootEdit())) )
+        {
+            // Attachments give their offset from the avatar rather than where they appear to be
+            const LLVector3 offset = pObj->getRootEdit()->getPositionRegion() - pObj->getPositionRegion();
+            fMatch = dist_vec(gAgentAvatarp->getPositionRegion() - offset * gAgentAvatarp->getRotationRegion(), region_pos) < F_ALMOST_ZERO;
+        }
+        if (fMatch)
+            object_list.push_back(pObj);
+    }
+    return !object_list.empty();
+}
+// [/SL:KB]
+
 void LLViewerObjectList::killObjects(LLViewerRegion *regionp)
 {
     LL_PROFILE_ZONE_SCOPED;

@@ -45,6 +45,7 @@
 #include "llfirstuse.h"
 #include "llfloaterreg.h"
 #include "llnotificationsutil.h"
+#include "llpanelinventoryoffer.h" // [SL:KB] - Patch: Inventory-OfferToast
 #include "llselectmgr.h"
 #include "llscrolllistctrl.h"
 #include "llviewerobject.h"
@@ -276,15 +277,51 @@ void LLFloaterBuyContents::onClickBuy()
         return;
     }
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    if (const LLPanelInventoryOfferFolder* pFolderPanel = findChild<LLPanelInventoryOfferFolder>("panel_offer_invfolder", true))
+    {
+        const LLUUID idDestFolder = pFolderPanel->getSelectedFolder();
+        LLSelectNode* pNode = (mObjectSelection.notNull()) ? mObjectSelection->getFirstRootNode() : nullptr;
+        if ( (idDestFolder.notNull()) && (pNode) && (pNode->getObject()) )
+        {
+            // Don't let the user buy twice while the folder is being created
+            getChild<LLUICtrl>("buy_btn")->setEnabled(false);
+
+            const LLHandle<LLFloater> hFloater = getHandle();
+            const LLUUID idObject = pNode->getObject()->getID();
+            const S32 nPrice = mSaleInfo.getSalePrice();
+            LLCreateAcceptInFolder::create(idDestFolder, LLAcceptInSender(pNode), [hFloater, idObject, nPrice](const LLUUID& idFolder)
+                {
+                    // Only go ahead if the user hasn't cancelled, and is still looking at the same object at the same price
+                    // (buying uses the current selection)
+                    LLFloaterBuyContents* pSelf = static_cast<LLFloaterBuyContents*>(hFloater.get());
+                    LLViewerObject* pObject = LLSelectMgr::getInstance()->getSelection()->getFirstRootObject();
+                    if ( (!pSelf) || (pSelf->isDead()) || (!pSelf->isInVisibleChain()) )
+                        return;
+                    pSelf->getChild<LLUICtrl>("buy_btn")->setEnabled(true);
+                    if ( (pObject) && (pObject->getID() == idObject) && (idFolder.notNull()) && (pSelf->mSaleInfo.getSalePrice() == nPrice) )
+                        pSelf->buyIntoFolder(idFolder);
+                });
+            return;
+        }
+    }
+// [/SL:KB]
+
+    // Put the items where we put new folders.
+    LLUUID category_id;
+    category_id = gInventory.findCategoryUUIDForType(LLFolderType::FT_ROOT_INVENTORY);
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    buyIntoFolder(category_id);
+}
+
+void LLFloaterBuyContents::buyIntoFolder(const LLUUID& category_id)
+{
+// [/SL:KB]
     // We may want to wear this item
     if (getChild<LLUICtrl>("wear_check")->getValue())
     {
         LLInventoryState::sWearNewClothing = true;
     }
-
-    // Put the items where we put new folders.
-    LLUUID category_id;
-    category_id = gInventory.findCategoryUUIDForType(LLFolderType::FT_ROOT_INVENTORY);
 
     // *NOTE: doesn't work for multiple object buy, which UI does not
     // currently support sale info is used for verification only, if

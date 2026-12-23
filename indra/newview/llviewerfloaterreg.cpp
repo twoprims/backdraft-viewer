@@ -112,6 +112,7 @@
 #include "llfloaternotificationsconsole.h"
 #include "llfloaternotificationstabbed.h"
 #include "llfloaterobjectweights.h"
+#include "llfloaterofferinvfolderconfig.h" // [SL:KB] - Patch: Inventory-OfferToast
 #include "llfloateropenobject.h"
 #include "llfloatersimplesnapshot.h"
 #include "llfloaterpathfindingcharacters.h"
@@ -533,6 +534,9 @@ void LLViewerFloaterReg::registerFloaters()
     // </FS:Ansariel>
 
     LLFloaterReg::add("object_weights", "floater_object_weights.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLFloaterObjectWeights>);
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    LLFloaterReg::add("offer_invfolder_configure", "floater_offer_invfolder_config.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLFloaterInventoryOfferFolderConfig>);
+// [/SL:KB]
     LLFloaterReg::add("openobject", "floater_openobject.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLFloaterOpenObject>);
     LLFloaterReg::add("outgoing_call", "floater_outgoing_call.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLOutgoingCallDialog>);
     LLFloaterPayUtil::registerFloater();

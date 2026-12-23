@@ -77,6 +77,10 @@ public:
     bool killObject(LLViewerObject *objectp);
     void killAnimatedObjects();
 
+// [SL:KB] - Patch: Inventory-OfferToast (ported from Catznip, modified)
+    // Finds the user's own objects at an exact position
+    bool findOwnObjects(const LLUUID& region_id, const LLVector3& region_pos, std::list<LLViewerObject*>& object_list) const;
+// [/SL:KB]
     void killObjects(LLViewerRegion *regionp); // Kill all objects owned by a particular region.
     void killAllObjects();
 
