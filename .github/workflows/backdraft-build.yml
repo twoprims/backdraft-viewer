@@ -32,6 +32,10 @@ jobs:
     if: github.event_name == 'push' || inputs.platform != 'mac'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: pch_defines,time_macros # needed for the precompiled header
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,7 +59,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-14 g++-14 \
+          sudo apt-get install -y ccache gcc-14 g++-14 \
             python3-setuptools pkg-config ninja-build mesa-common-dev \
             libgl1-mesa-dev libglu1-mesa-dev libosmesa6-dev \
             libxinerama-dev libxrandr-dev libxcursor-dev libxfixes-dev libxft-dev \
@@ -68,14 +72,37 @@ jobs:
           python -m pip install -r requirements.txt
           echo "PYTHON=$(command -v python)" >> "$GITHUB_ENV"
 
+      # Keeps compiled files between runs, so only changed code is compiled again.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-linux-
+
       - name: Test the launcher
         run: python indra/newview/linux_tools/tests/test_wrapper.py
 
       - name: Configure
-        run: autobuild configure -A 64 -c ReleaseFS_open -- --package --chan Private -DLL_TESTS:BOOL=FALSE
+        run: autobuild configure -A 64 -c ReleaseFS_open -- --compiler-cache --package --chan Private -DLL_TESTS:BOOL=FALSE
 
       - name: Build
-        run: autobuild build -A 64 -c ReleaseFS_open --no-configure
+        run: |
+          ccache --zero-stats
+          autobuild build -A 64 -c ReleaseFS_open --no-configure
+
+      - name: Report on the compiler cache
+        if: always()
+        run: |
+          ccache --show-stats
+          echo "::notice::ccache $(ccache --show-stats | grep -m1 -i hits | tr -s ' ')"
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Find the package
         id: package
