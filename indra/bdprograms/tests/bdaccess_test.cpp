@@ -101,4 +101,25 @@ template<> template<> void access_test::test<4>()
     ensure("unknown ones are left out", BDAccess::fromText("read,everything, change ,") == some);
     ensure_equals("each has a name", BDAccess::names().size(), size_t(8));
 }
+
+template<> template<> void access_test::test<5>()
+{
+    set_test_name("only commands on the list can exist, and none of them can do what is never allowed");
+    ensure_equals("how many", BDAccess::commands().size(), size_t(18)); // change this when you add one on purpose
+    for (const std::string& name : BDAccess::commands())
+    {
+        for (const char* never : { "pay", "buy", "money", "debit", "setting", "menu", "key", "click", "press", "trash", "ui", "execute", "eval" })
+            ensure(name + " contains " + never, name.find(never) == std::string::npos);
+    }
+    ensure("on the list", BDAccess::mayExist("object_contents"));
+    ensure("not on it", !BDAccess::mayExist("pay") && !BDAccess::mayExist("") && !BDAccess::mayExist("Object_contents"));
+}
+
+template<> template<> void access_test::test<6>()
+{
+    set_test_name("one thing is one line in the log");
+    ensure_equals("lines and marks", BDAccess::logLine("a\nb\r\nc\td\x01" "e"), "a b  c d e");
+    ensure_equals("not too long", BDAccess::logLine(std::string(1000, 'x')).size(), size_t(303));
+    ensure_equals("cut between characters", BDAccess::logLine(std::string(299, 'x') + "\xC3\xA9\xC3\xA9"), std::string(299, 'x') + "...");
+}
 }

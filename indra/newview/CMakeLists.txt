@@ -96,6 +96,10 @@ set(viewer_SOURCE_FILES
     ao.cpp
     aoengine.cpp
     aoset.cpp
+    bdcommands_status.cpp
+    bdfloaterprograms.cpp
+    bdpanelprograms.cpp
+    bdprograms.cpp
     chatbar_as_cmdline.cpp
     daeexport.cpp
     dialogstack.cpp
@@ -978,6 +982,10 @@ set(viewer_HEADER_FILES
     ao.h
     aoengine.h
     aoset.h
+    bdcommands.h
+    bdfloaterprograms.h
+    bdpanelprograms.h
+    bdprograms.h
     chatbar_as_cmdline.h
     daeexport.h
     dialogstack.h
@@ -2703,6 +2711,7 @@ endif (WINDOWS)
 # modern version.
 
 target_link_libraries(${VIEWER_BINARY_NAME}
+        bdprograms
         llaudio
         llcharacter
         llimage

@@ -33,6 +33,7 @@
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
+#include <algorithm>
 #include <sstream>
 
 namespace BDAccess
@@ -109,6 +110,37 @@ std::string fingerprint(const std::string& token)
         text += "0123456789abcdef"[hash[i] & 15];
     }
     return text;
+}
+
+const std::vector<std::string>& commands()
+{
+    static const std::vector<std::string> all{
+        "status", "events", "nearby_objects", "object_info", "object_contents", "read_object_text", "write_object_text", "set_script_running", "reset_script",
+        "set_object_item_properties", "copy_to_object", "copy_from_object", "delete_from_object", "list_folder", "find_items", "pending", "answer", "touch_object",
+    };
+    return all;
+}
+
+bool mayExist(const std::string& command)
+{
+    return std::find(commands().begin(), commands().end(), command) != commands().end();
+}
+
+std::string logLine(const std::string& text)
+{
+    constexpr size_t LONGEST = 300;
+    std::string line = text;
+    if (line.size() > LONGEST)
+    {
+        size_t cut = LONGEST;
+        while (cut > 0 && (static_cast<unsigned char>(line[cut]) & 0xC0) == 0x80) --cut; // not inside a character
+        line = line.substr(0, cut) + "...";
+    }
+    for (char& c : line)
+    {
+        if (static_cast<unsigned char>(c) < ' ' || c == '\x7F') c = ' ';
+    }
+    return line;
 }
 
 std::string failBody(const std::string& error)

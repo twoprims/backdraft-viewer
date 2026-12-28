@@ -337,6 +337,8 @@ private:
     LLButton    *mBandwidthButton; // <FS:PP> FIRE-6287: Clicking on traffic indicator toggles Lag Meter window
     // <FS:Ansariel> Script debug
     LLIconCtrl  *mScriptOut;
+    LLIconCtrl  *mProgramsIcon; // Local change: shows that programs may use the viewer
+    void        updateProgramsIcon();
     // </FS:Ansariel> Script debug
     LLFrameTimer    mClockUpdateTimer;
     LLFrameTimer    mFPSUpdateTimer; // <FS:Ansariel> FIRE-14482: Show FPS in status bar

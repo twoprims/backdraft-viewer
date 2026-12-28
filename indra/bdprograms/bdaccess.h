@@ -46,6 +46,12 @@ namespace BDAccess
     std::string newToken();                          // empty when no random bytes could be had
     std::string fingerprint(const std::string& token);
 
+    /// Every command there may ever be. A name that isn't here can't be added, whatever the code says.
+    const std::vector<std::string>& commands();
+    bool mayExist(const std::string& command);
+
+    std::string logLine(const std::string& text);    // one line, at most 300 bytes
+
     std::string failBody(const std::string& error);  // {"ok":false,"error":...}
 
     /// Why this request isn't let in, or nothing when it is.
