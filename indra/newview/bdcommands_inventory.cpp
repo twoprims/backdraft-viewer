@@ -60,7 +60,9 @@ std::string pathOf(const LLUUID& id)
 }
 
 /// Waits until the viewer has what is in the folder.
-void load(const LLUUID& folder)
+}
+
+void BDCommands::loadInventory(const LLUUID& folder)
 {
     const F64 start = LLTimer::getTotalSeconds();
     while (true)
@@ -72,7 +74,6 @@ void load(const LLUUID& folder)
         cat->fetch();
         llcoro::suspendUntilTimeout(0.25f);
     }
-}
 }
 
 LLUUID BDCommands::findInventory(const std::string& wanted, bool folder)
@@ -97,7 +98,7 @@ LLUUID BDCommands::findInventory(const std::string& wanted, bool folder)
     if (!folder && parts.size() <= from) throw BDError("\"" + wanted + "\" isn't an item. Give its path or its UUID.");
     for (size_t i = from; i < parts.size(); ++i)
     {
-        load(at);
+        BDCommands::loadInventory(at);
         LLInventoryModel::cat_array_t* cats = nullptr;
         LLInventoryModel::item_array_t* items = nullptr;
         gInventory.getDirectDescendentsOf(at, cats, items);
@@ -146,7 +147,7 @@ LLSD describeItem(const LLViewerInventoryItem* item)
 LLSD listFolder(const LLSD& args)
 {
     const LLUUID id = BDCommands::findInventory(args["folder"].asString(), true);
-    load(id);
+    BDCommands::loadInventory(id);
     const size_t most = args.has("max") ? llclamp(args["max"].asInteger(), 1, 1000) : 200;
     LLInventoryModel::cat_array_t* cats = nullptr;
     LLInventoryModel::item_array_t* items = nullptr;

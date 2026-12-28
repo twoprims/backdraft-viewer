@@ -27,6 +27,7 @@
 
 #include "bdrules.h"
 
+#include "llinventory.h"
 #include "llpermissions.h"
 #include "llsaleinfo.h"
 #include "llviewerinventory.h"
@@ -66,6 +67,12 @@ namespace BDObjects
     std::vector<LLPointer<LLViewerInventoryItem>> contents(LLViewerObject* prim);
     /// By UUID or exact name, among what refreshContents brought.
     LLPointer<LLViewerInventoryItem> item(const LLUUID& prim, const std::string& wanted);
+
+    struct Text { std::string text; std::vector<LLPointer<LLInventoryItem>> embedded; };
+    /// The text of a script or notecard inside, if the avatar may read it. Throws a BDError.
+    Text readText(const LLUUID& prim, const LLUUID& item);
+    /// Differs once the item has changed.
+    std::string stamp(const LLInventoryItem* item);
 
     /// The avatar's, group's or "you"; empty if unknown or if RLV hides it.
     std::string personName(const LLUUID& id, bool group);

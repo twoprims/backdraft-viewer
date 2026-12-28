@@ -96,10 +96,12 @@ set(viewer_SOURCE_FILES
     ao.cpp
     aoengine.cpp
     aoset.cpp
+    bdcommands_changes.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
     bdcommands_prompts.cpp
     bdcommands_status.cpp
+    bdfloaterdelete.cpp
     bdfloaterprograms.cpp
     bdobjects.cpp
     bdpanelprograms.cpp
@@ -987,6 +989,7 @@ set(viewer_HEADER_FILES
     aoengine.h
     aoset.h
     bdcommands.h
+    bdfloaterdelete.h
     bdfloaterprograms.h
     bdobjects.h
     bdpanelprograms.h

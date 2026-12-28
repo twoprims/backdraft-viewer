@@ -30,6 +30,8 @@
 
 #include "llstring.h"
 
+#include <set>
+#include <regex>
 #include <algorithm>
 #include <sstream>
 
@@ -106,4 +108,61 @@ std::optional<std::string> BDRules::mayNotRead(bool script, bool copy, bool modi
     if (script && !(copy && modify)) return "Reading a script takes copy and modify permission.";
     if (!copy) return "Reading a notecard takes copy permission.";
     return std::nullopt;
+}
+
+bool BDRules::moves(const std::string& name, bool may_copy, bool may_move, bool allow_move)
+{
+    if (may_copy) return false;
+    if (!may_move) throw BDError("\"" + name + "\" can't be copied, and it can't be moved either.");
+    if (!allow_move) throw BDError("\"" + name + "\" can't be copied, so it would move and leave where it is now. Use allow_move if that is meant.");
+    return true;
+}
+
+std::optional<std::string> BDRules::mayNotGive(const Next& wanted, const Next& yours)
+{
+    const char* over = wanted.copy && !yours.copy ? "copy" : wanted.modify && !yours.modify ? "modify" : wanted.transfer && !yours.transfer ? "transfer" : nullptr;
+    if (over) return std::string("The next owner can't get ") + over + ": the item doesn't allow it.";
+    if (!wanted.copy && !wanted.transfer) return "What the next owner can't copy has to stay transferable.";
+    return std::nullopt;
+}
+
+std::optional<std::string> BDRules::mayNotReplace(const std::string& new_text, size_t embedded)
+{
+    // Each stands in the text as one character, from U+100000 on.
+    std::set<size_t> found;
+    for (size_t i = 0; i + 3 < new_text.size(); ++i)
+    {
+        if (static_cast<unsigned char>(new_text[i]) != 0xF4) continue;
+        const size_t index = ((new_text[i + 1] & 0x3F) << 12 | (new_text[i + 2] & 0x3F) << 6 | (new_text[i + 3] & 0x3F));
+        if (index >= embedded) return "The new text has the character of an embedded item that isn't in the notecard.";
+        found.insert(index);
+    }
+    if (found.size() == embedded) return std::nullopt;
+    return "The notecard holds " + std::to_string(embedded) + " embedded items, and the new text leaves out " + std::to_string(embedded - found.size()) + ". Keep their characters from read_object_text.";
+}
+
+std::string BDRules::compileError(const std::string& raw)
+{
+    static const std::regex LSL(R"(\((\d{1,8}), (\d{1,8})\) : ([^:]+) : ([\s\S]+))"), LUA(R"([^:]*:(\d{1,8}):\s*([\s\S]*))");
+    std::smatch m;
+    if (std::regex_match(raw, m, LSL))
+    {
+        return "line " + std::to_string(std::stoi(m[1]) + 1) + ", column " + std::to_string(std::stoi(m[2]) + 1) + ": " + (m[3] == "ERROR" ? "" : m[3].str() + ": ") + m[4].str();
+    }
+    if (std::regex_match(raw, m, LUA)) return "line " + m[1].str() + ": " + m[2].str();
+    return raw;
+}
+
+std::string BDRules::backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script)
+{
+    auto safe = [](const std::string& name)
+    {
+        std::string s = name.empty() ? "unnamed" : name.substr(0, 48);
+        for (char& c : s)
+        {
+            if (!(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') && c != ' ' && c != '-' && c != '.') c = '_';
+        }
+        return s;
+    };
+    return time + " " + safe(object) + " - " + safe(item) + " " + id.asString().substr(0, 8) + (script ? ".lsl" : ".txt");
 }

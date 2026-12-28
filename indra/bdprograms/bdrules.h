@@ -46,6 +46,22 @@ namespace BDRules
 
     /// Why the text of a script or notecard may not be read, if so.
     std::optional<std::string> mayNotRead(bool script, bool copy, bool modify, bool rlv_stops_it);
+
+    /// Whether it is copied, or moved because it can't be copied. Throws a BDError if neither may happen.
+    bool moves(const std::string& name, bool may_copy, bool may_move, bool allow_move);
+
+    struct Next { bool copy, modify, transfer; };
+    /// Why the next owner can't be given exactly this, if so. `yours` is what the item allows at most.
+    std::optional<std::string> mayNotGive(const Next& wanted, const Next& yours);
+
+    /// Why this text would lose or invent things embedded in the notecard, which holds this many.
+    std::optional<std::string> mayNotReplace(const std::string& new_text, size_t embedded);
+
+    /// "(2, 4) : ERROR : Syntax error" counts from 0. This gives "line 3, column 5: Syntax error".
+    std::string compileError(const std::string& raw);
+
+    /// Safe on every system, whatever the names hold. `time` is HHMMSS.
+    std::string backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script);
 }
 
 #endif // BD_RULES_H

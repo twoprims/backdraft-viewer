@@ -11,6 +11,7 @@ include(websocketpp)
 
 set(bdprograms_SOURCE_FILES
     bdaccess.cpp
+    bddeletes.cpp
     bdevents.cpp
     bdhttpserver.cpp
     bdprompts.cpp
@@ -23,6 +24,7 @@ set(bdprograms_HEADER_FILES
     CMakeLists.txt
     bdaccess.h
     bdcommand.h
+    bddeletes.h
     bdevents.h
     bdhttpserver.h
     bdprompts.h
@@ -46,6 +48,7 @@ if (BD_TESTS)
   add_executable(bdprograms_test
       tests/bdprograms_test.cpp
       tests/bdaccess_test.cpp
+      tests/bddeletes_test.cpp
       tests/bdhttpserver_test.cpp
       tests/bdprompts_test.cpp
       tests/bdprotocol_test.cpp

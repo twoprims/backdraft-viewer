@@ -155,6 +155,7 @@ void BDPrograms::stop()
     if (mState == State::On)
     {
         ++mSession;
+        BDCommands::stopChanges();
         mQueue->stop();
         mServer.stop();
         mProtocol.reset();
@@ -193,7 +194,7 @@ void BDPrograms::add(BDCommand command)
 void BDPrograms::addCommands()
 {
     for (const auto& group : { BDCommands::status(mEvents), BDCommands::objects(), BDCommands::inventory(),
-                               BDCommands::prompts([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); }) })
+                               BDCommands::prompts([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); }), BDCommands::changes() })
     {
         for (const BDCommand& command : group) add(command);
     }

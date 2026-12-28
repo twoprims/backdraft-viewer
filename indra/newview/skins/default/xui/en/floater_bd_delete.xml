@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ can_minimize="false"
+ can_resize="true"
+ height="280"
+ layout="topleft"
+ min_height="220"
+ min_width="420"
+ name="bd_delete"
+ positioning="centered"
+ save_rect="false"
+ save_visibility="false"
+ title="Delete from an object?"
+ width="520">
+    <floater.string name="question">A program wants to delete [COUNT] items from "[OBJECT]"[WHERE]:</floater.string>
+    <floater.string name="question_one">A program wants to delete 1 item from "[OBJECT]"[WHERE]:</floater.string>
+    <floater.string name="yours"> (yours, [METERS] m away)</floater.string>
+    <floater.string name="not_yours"> (not yours, [METERS] m away)</floater.string>
+    <floater.string name="worn"> (you wear it)</floater.string>
+    <floater.string name="delete">Delete [COUNT] items</floater.string>
+    <floater.string name="delete_one">Delete 1 item</floater.string>
+    <text
+     follows="left|top|right"
+     height="32"
+     layout="topleft"
+     left="10"
+     name="question"
+     top="26"
+     width="500"
+     word_wrap="true"/>
+    <scroll_list
+     column_padding="4"
+     draw_heading="true"
+     follows="all"
+     height="150"
+     layout="topleft"
+     left="10"
+     multi_select="false"
+     name="items"
+     top="62"
+     width="500">
+        <scroll_list.columns label="Item" name="name" dynamic_width="true"/>
+        <scroll_list.columns label="Type" name="type" width="80"/>
+        <scroll_list.columns label="Backup" name="backup" width="160"/>
+    </scroll_list>
+    <text
+     follows="left|bottom|right"
+     height="16"
+     layout="topleft"
+     left="10"
+     name="warning"
+     top="218"
+     width="500">This can't be undone. Deleted items don't go to Trash.</text>
+    <button
+     follows="right|bottom"
+     height="24"
+     label="Delete"
+     layout="topleft"
+     left="240"
+     name="delete_btn"
+     top="244"
+     width="130"/>
+    <button
+     follows="right|bottom"
+     height="24"
+     label="Keep them"
+     layout="topleft"
+     left_pad="10"
+     name="keep_btn"
+     width="130"/>
+</floater>

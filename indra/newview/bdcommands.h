@@ -25,6 +25,7 @@
 #ifndef BD_COMMANDS_H
 #define BD_COMMANDS_H
 
+#include "bddeletes.h"
 #include "bdevents.h"
 
 #include "lluuid.h"
@@ -39,6 +40,16 @@ namespace BDCommands
 
     /// By path or UUID. Throws a BDError.
     LLUUID findInventory(const std::string& wanted, bool folder);
+    /// Waits until the viewer knows what is in it. Throws a BDError.
+    void loadInventory(const LLUUID& folder);
+
+    std::vector<BDCommand> changes();
+    void stopChanges();
+    // For the box that asks the person. Commands must not use these.
+    const BDDeletes::Request* deleteRequest(S32 number);
+    void deleteShown(S32 number);
+    bool deleteMayClick(S32 number);
+    void deleteAnswer(S32 number, bool yes);
 }
 
 #endif // BD_COMMANDS_H

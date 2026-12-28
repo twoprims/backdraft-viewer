@@ -29,17 +29,23 @@
 #include "bdcommand.h"
 
 #include "llagent.h"
+#include "llassetstorage.h"
 #include "llavatarnamecache.h"
 #include "llcachename.h"
 #include "lleventcoro.h"
+#include "llfilesystem.h"
+#include "llnotecard.h"
 #include "llviewerobjectlist.h"
 #include "llviewerregion.h"
 #include "llvoinventorylistener.h"
 #include "message.h"
 #include "rlvactions.h"
+#include "rlvhandler.h"
+#include "rlvlocks.h"
 #include "roles_constants.h"
 
 #include <map>
+#include <sstream>
 
 namespace
 {
@@ -274,6 +280,48 @@ LLPointer<LLViewerInventoryItem> BDObjects::item(const LLUUID& prim, const std::
         if (one->getUUID() == id) return one;
     }
     return nullptr;
+}
+
+BDObjects::Text BDObjects::readText(const LLUUID& prim_id, const LLUUID& item_id)
+{
+    const LLPointer<LLViewerInventoryItem> item = BDObjects::item(prim_id, item_id.asString());
+    const bool script = item->getType() == LLAssetType::AT_LSL_TEXT;
+    if (!script && item->getType() != LLAssetType::AT_NOTECARD) throw BDError("\"" + item->getName() + "\" isn't a script or a notecard.");
+    LLViewerObject* prim = get(prim_id);
+    const LLPermissions& p = item->getPermissions();
+    const bool rlv = RlvActions::hasBehaviour(script ? RLV_BHVR_VIEWSCRIPT : RLV_BHVR_VIEWNOTE) || !RlvActions::canEdit(prim)
+        || (prim->isAttachment() && gRlvAttachmentLocks.isLockedAttachment(prim->getRootEdit()));
+    if (auto no = BDRules::mayNotRead(script, gAgent.allowOperation(PERM_COPY, p, GP_OBJECT_MANIPULATE), gAgent.allowOperation(PERM_MODIFY, p, GP_OBJECT_MANIPULATE), rlv)) throw BDError(*no);
+
+    LLEventMailDrop pump("BDReadText." + LLUUID::generateNewID().asString(), true);
+    gAssetStorage->getInvItemAsset(prim->getRegion()->getHost(), gAgent.getID(), gAgent.getSessionID(), p.getOwner(), prim_id, item_id, item->getAssetUUID(), item->getType(),
+        [name = pump.getName()](const LLUUID& asset, LLAssetType::EType, void*, S32 status, LLExtStat)
+        {
+            LLEventPumps::instance().post(name, LLSD().with("asset", asset).with("status", status));
+        }, nullptr, true);
+    const LLSD got = llcoro::suspendUntilEventOnWithTimeout(pump, 30.f, LLSD().with("timeout", true));
+    if (got.has("timeout")) throw BDError("The text didn't come within 30 seconds. Try again.");
+    if (got["status"].asInteger() != LL_ERR_NOERR) throw BDError("The region didn't give the text (error " + got["status"].asString() + ").");
+
+    LLFileSystem file(got["asset"].asUUID(), item->getType());
+    Text a;
+    a.text.assign(llmax(0, file.getSize()), '\0');
+    if (a.text.empty() || !file.read(reinterpret_cast<U8*>(a.text.data()), static_cast<S32>(a.text.size()))) throw BDError("The text came, but couldn't be read. Try again.");
+    if (script) a.text.erase(llmin(a.text.find('\0'), a.text.size()));
+    else
+    {
+        LLNotecard notecard;
+        std::istringstream stream(a.text);
+        if (!notecard.importStream(stream)) throw BDError("The notecard couldn't be read.");
+        a.text = notecard.getText();
+        a.embedded = notecard.getItems();
+    }
+    return a;
+}
+
+std::string BDObjects::stamp(const LLInventoryItem* item)
+{
+    return item->getAssetUUID().asString() + std::to_string(item->getType()) + "/" + std::to_string(item->getCreationDate()) + "/" + std::to_string(item->getPermissions().getMaskNextOwner()) + "/" + item->getName() + "/" + item->getDescription();
 }
 
 std::string BDObjects::personName(const LLUUID& id, bool group)

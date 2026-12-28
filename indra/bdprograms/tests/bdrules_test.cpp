@@ -99,4 +99,66 @@ template<> template<> void rules_test::test<5>()
     ensure("nothing fits nothing", !BDRules::matches("Boots", "") && !BDRules::matches("Boots", "  "));
     ensure("many stars end soon", !BDRules::matches(std::string(120, 'a'), "*a*a*a*a*a*a*a*a*a*a*a*b"));
 }
+
+namespace
+{
+std::string reason(const std::function<void()>& run)
+{
+    try { run(); }
+    catch (const BDError& e) { return e.what(); }
+    return "";
+}
+}
+
+template<> template<> void rules_test::test<6>()
+{
+    set_test_name("what can't be copied only moves when that is asked for");
+    ensure("copies", !BDRules::moves("X", true, true, false));
+    ensure("copies, though a move is fine too", !BDRules::moves("X", true, true, true));
+    ensure("moves", BDRules::moves("X", false, true, true));
+    ensure_equals("not asked for", reason([] { BDRules::moves("X", false, true, false); }), "\"X\" can't be copied, so it would move and leave where it is now. Use allow_move if that is meant.");
+    ensure_equals("neither", reason([] { BDRules::moves("X", false, false, true); }), "\"X\" can't be copied, and it can't be moved either.");
+}
+
+template<> template<> void rules_test::test<7>()
+{
+    set_test_name("what the next owner may get");
+    const BDRules::Next all{ true, true, true };
+    ensure("all", !BDRules::mayNotGive(all, all));
+    ensure("less", !BDRules::mayNotGive({ false, false, true }, all));
+    ensure_equals("neither copy nor transfer", BDRules::mayNotGive({ false, true, false }, all).value_or(""), "What the next owner can't copy has to stay transferable.");
+    ensure_equals("more than there is", BDRules::mayNotGive(all, { true, false, true }).value_or(""), "The next owner can't get modify: the item doesn't allow it.");
+}
+
+template<> template<> void rules_test::test<8>()
+{
+    set_test_name("embedded items stay in a notecard");
+    const std::string first = "\xF4\x80\x80\x80", second = "\xF4\x80\x80\x81", third = "\xF4\x80\x80\x82";
+    ensure("none", !BDRules::mayNotReplace("plain", 0));
+    ensure("both", !BDRules::mayNotReplace("see " + second + " and " + first, 2));
+    ensure_equals("one lost", BDRules::mayNotReplace("see " + first, 2).value_or(""), "The notecard holds 2 embedded items, and the new text leaves out 1. Keep their characters from read_object_text.");
+    ensure("one that isn't there", BDRules::mayNotReplace(first + third, 1).has_value());
+    ensure("one in a notecard without any", BDRules::mayNotReplace(first, 0).has_value());
+}
+
+template<> template<> void rules_test::test<9>()
+{
+    set_test_name("compile errors with the lines an editor shows");
+    ensure_equals("lsl", BDRules::compileError("(2, 4) : ERROR : Syntax error"), "line 3, column 5: Syntax error");
+    ensure_equals("warning", BDRules::compileError("(0, 0) : WARN : unused: x"), "line 1, column 1: WARN: unused: x");
+    ensure_equals("lua", BDRules::compileError("lsl_script:12: expected 'end'"), "line 12: expected 'end'");
+    ensure_equals("other", BDRules::compileError("Byte code assembly failed"), "Byte code assembly failed");
+    ensure_equals("huge", BDRules::compileError("(99999999999, 1) : ERROR : x"), "(99999999999, 1) : ERROR : x");
+}
+
+template<> template<> void rules_test::test<10>()
+{
+    set_test_name("backup names can't leave their folder");
+    const LLUUID id("abcdef12-1111-4111-8111-111111111111");
+    ensure_equals("plain", BDRules::backupName("143205", "Vendor Panel", "Settings", id, false), "143205 Vendor Panel - Settings abcdef12.txt");
+    ensure_equals("script", BDRules::backupName("143205", "Vendor", "Main 1.6.1", id, true), "143205 Vendor - Main 1.6.1 abcdef12.lsl");
+    ensure_equals("paths", BDRules::backupName("143205", "..\\..", "../../x:y*\n", id, false), "143205 .._.. - .._.._x_y__ abcdef12.txt");
+    ensure_equals("other letters", BDRules::backupName("143205", "", "caf\xC3\xA9", id, false), "143205 unnamed - caf__ abcdef12.txt");
+    ensure("long", BDRules::backupName("143205", std::string(300, 'a'), std::string(300, 'b'), id, false).size() < 130);
+}
 }
