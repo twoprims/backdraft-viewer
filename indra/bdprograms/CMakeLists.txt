@@ -15,6 +15,7 @@ set(bdprograms_SOURCE_FILES
     bdhttpserver.cpp
     bdprotocol.cpp
     bdqueue.cpp
+    bdrules.cpp
     )
 
 set(bdprograms_HEADER_FILES
@@ -25,6 +26,7 @@ set(bdprograms_HEADER_FILES
     bdhttpserver.h
     bdprotocol.h
     bdqueue.h
+    bdrules.h
     )
 
 add_library(bdprograms ${bdprograms_SOURCE_FILES} ${bdprograms_HEADER_FILES})
@@ -45,6 +47,7 @@ if (BD_TESTS)
       tests/bdhttpserver_test.cpp
       tests/bdprotocol_test.cpp
       tests/bdqueue_test.cpp
+      tests/bdrules_test.cpp
       )
   set_target_properties(bdprograms_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}" FOLDER "Tests")
   if (WINDOWS)
