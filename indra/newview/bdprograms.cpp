@@ -29,13 +29,16 @@
 #include "bdcommands.h"
 #include "bdobjects.h"
 
+#include "llagent.h"
 #include "llagentui.h"
+#include "llchat.h"
 #include "llcoros.h"
 #include "lldir.h"
 #include "llfile.h"
 #include "llprocess.h"
 #include "llversioninfo.h"
 #include "llviewercontrol.h"
+#include "rlvactions.h"
 #include "workqueue.h"
 
 #include <boost/json.hpp>
@@ -189,7 +192,8 @@ void BDPrograms::add(BDCommand command)
 
 void BDPrograms::addCommands()
 {
-    for (const auto& group : { BDCommands::status(mEvents), BDCommands::objects(), BDCommands::inventory() })
+    for (const auto& group : { BDCommands::status(mEvents), BDCommands::objects(), BDCommands::inventory(),
+                               BDCommands::prompts([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); }) })
     {
         for (const BDCommand& command : group) add(command);
     }
@@ -198,6 +202,24 @@ void BDPrograms::addCommands()
 void BDPrograms::addEvent(const std::string& type, BDPermission permission, const LLSD& data)
 {
     if (mEvents) mEvents->add(type, permission, data);
+}
+
+void BDPrograms::onChat(const LLChat& chat)
+{
+    if (!BDPrograms::instanceExists() || BDPrograms::instance().mState != State::On || chat.mMuted || chat.mText.empty()) return;
+    const bool object = chat.mSourceType == CHAT_SOURCE_OBJECT;
+    LLSD a;
+    a["text"] = chat.mText;
+    a["from_name"] = chat.mFromName;
+    if (!chat.mRlvNamesFiltered) a["from_id"] = chat.mFromID;
+    a["object"] = object;
+    a["own"] = chat.mFromID == gAgent.getID();
+    if (object && (chat.mOwnerID == gAgent.getID() || RlvActions::canShowName(RlvActions::SNC_DEFAULT, chat.mOwnerID))) a["owner_id"] = chat.mOwnerID;
+    if (chat.mChatType == CHAT_TYPE_WHISPER) a["volume"] = "whisper";
+    else if (chat.mChatType == CHAT_TYPE_SHOUT) a["volume"] = "shout";
+    else if (chat.mChatType == CHAT_TYPE_OWNER || chat.mChatType == CHAT_TYPE_DIRECT) a["volume"] = "only you";
+    else if (chat.mChatType == CHAT_TYPE_DEBUG_MSG) a["volume"] = "script error";
+    BDPrograms::instance().addEvent("chat", BDPermission::ReadChat, a);
 }
 
 void BDPrograms::log(const std::string& program, const std::string& command, bool ok, const std::string& text)

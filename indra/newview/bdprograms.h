@@ -32,6 +32,8 @@
 
 #include <boost/signals2.hpp>
 
+class LLChat;
+
 /// Off unless the avatar's settings say otherwise. Everything here happens on the main loop.
 class BDPrograms : public LLSingleton<BDPrograms>
 {
@@ -45,6 +47,7 @@ public:
 
     static void onLogin();
     static void onLogout();
+    static void onChat(const LLChat& chat);
 
     void setEnabled(bool on);               // saved for this avatar
     bool isEnabled() const;

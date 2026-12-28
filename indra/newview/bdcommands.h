@@ -34,6 +34,8 @@ namespace BDCommands
     std::vector<BDCommand> status(std::shared_ptr<BDEvents> events);
     std::vector<BDCommand> objects();
     std::vector<BDCommand> inventory();
+    using AddEvent = std::function<void(const std::string& type, BDPermission permission, const LLSD& data)>;
+    std::vector<BDCommand> prompts(AddEvent add);
 
     /// By path or UUID. Throws a BDError.
     LLUUID findInventory(const std::string& wanted, bool folder);

@@ -98,6 +98,7 @@ set(viewer_SOURCE_FILES
     aoset.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
+    bdcommands_prompts.cpp
     bdcommands_status.cpp
     bdfloaterprograms.cpp
     bdobjects.cpp
