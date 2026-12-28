@@ -25,6 +25,7 @@
 #ifndef BD_OBJECTS_H
 #define BD_OBJECTS_H
 
+#include "bdcommand.h"
 #include "bdrules.h"
 
 #include "llinventory.h"
@@ -69,13 +70,16 @@ namespace BDObjects
     LLPointer<LLViewerInventoryItem> item(const LLUUID& prim, const std::string& wanted);
 
     struct Text { std::string text; std::vector<LLPointer<LLInventoryItem>> embedded; };
-    /// The text of a script or notecard inside, if the avatar may read it. Throws a BDError.
+    struct MayNotRead : BDError { using BDError::BDError; };
+    /// The text of a script or notecard inside. Throws MayNotRead if the avatar may not, or another BDError if it didn't work.
     Text readText(const LLUUID& prim, const LLUUID& item);
     /// Differs once the item has changed.
     std::string stamp(const LLInventoryItem* item);
 
     /// The avatar's, group's or "you"; empty if unknown or if RLV hides it.
-    std::string personName(const LLUUID& id, bool group);
+    std::string personName(const LLUUID& id, bool group, bool wait = true);
+    /// Asks for the names of all their owners at once, so that personName knows them.
+    void askOwnerNames(const std::vector<LLUUID>& objects, F32 seconds);
     std::string typeName(const LLInventoryItem* item);
     LLSD youMay(const LLPermissions& permissions);
     LLSD nextOwner(const LLPermissions& permissions);

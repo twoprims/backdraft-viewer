@@ -38,7 +38,7 @@ void BDQueue::add(const BDCommand& command, const LLSD& args, const BDContext& c
 {
     Job job{ command, args, context, std::move(done) };
     if (mStopped) return fail(job, STOPPED);
-    if (mPaused) return fail(job, PAUSED);
+    if (mPaused && !(command.whilePaused && command.whilePaused(args))) return fail(job, PAUSED);
     if ((command.queued ? mWaiting.size() : mOutside) >= MOST) return fail(job, FULL);
     if (command.queued)
     {
@@ -77,6 +77,7 @@ void BDQueue::run(const Job& job)
 {
     std::weak_ptr<bool> alive = mAlive; // a command can take long enough for the avatar to log out
     LLSD answer;
+    std::string log;
     int status = 200;
     try
     {
@@ -88,6 +89,7 @@ void BDQueue::run(const Job& job)
     {
         status = 422;
         answer = LLSD().with("ok", false).with("error", e.what());
+        log = e.log;
     }
     catch (const std::exception& e)
     {
@@ -101,7 +103,7 @@ void BDQueue::run(const Job& job)
     }
     if (alive.expired()) return;
     const bool ok = status == 200;
-    if (!ok || !job.command.quiet) mLog(job.context, job.command.name, ok, ok ? (answer.has("said") ? answer["said"].asString() : "done") : answer["error"].asString());
+    if (!ok || !job.command.quiet) mLog(job.context, job.command.name, ok, ok ? (answer.has("said") ? answer["said"].asString() : "done") : log.empty() ? answer["error"].asString() : log);
     job.done(status, answer);
 }
 

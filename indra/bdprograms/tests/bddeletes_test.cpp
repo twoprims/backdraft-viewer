@@ -130,7 +130,8 @@ template<> template<> void deletes_test::test<6>()
     edited[0].stamp = "a2";
     ensure_equals("one changed", d.changed(n, edited), "\"Old script\" has changed since the box opened");
     d.answer(n, true, 102.0);
-    d.finish(n, false, "it changed");
+    d.finish(n, false, "it changed", true);
+    ensure("it can still happen", d.get(n).sent);
     ensure("failed", d.get(n).state == State::Failed);
 }
 

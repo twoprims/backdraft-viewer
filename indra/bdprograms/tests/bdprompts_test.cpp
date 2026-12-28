@@ -107,6 +107,9 @@ template<> template<> void prompts_test::test<4>()
     set_test_name("the answer has to fit the prompt");
     ensure_equals("button", error([] { BDPrompts::checkAnswer(menu(false), LLSD().with("button", "Yes")); }), "");
     ensure_equals("not in the menu", error([] { BDPrompts::checkAnswer(menu(false), LLSD().with("button", "yes")); }), "The menu has no button \"yes\". It has: \"Yes\", \"Pay 5\".");
+    std::string logged;
+    try { BDPrompts::checkAnswer(menu(false), LLSD().with("button", "yes")); } catch (const BDError& e) { logged = e.log; }
+    ensure_equals("the log gets none of the menu", logged, "The menu has no such button.");
     ensure_equals("text for a menu", error([] { BDPrompts::checkAnswer(menu(false), LLSD().with("text", "Yes")); }), "This prompt takes `button`.");
     ensure_equals("button for a text box", error([] { BDPrompts::checkAnswer(menu(true), LLSD().with("button", "Yes")); }), "This prompt takes `text`.");
     ensure_equals("text box, nothing in it", error([] { BDPrompts::checkAnswer(menu(true), LLSD().with("text", "")); }), "");

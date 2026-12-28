@@ -49,7 +49,7 @@ LLSD describe(const LLUUID& id, bool all)
     {
         const bool group = p.permissions.isGroupOwned();
         const LLUUID owner_id = group ? p.permissions.getGroup() : p.permissions.getOwner();
-        owner = BDObjects::personName(owner_id, group);
+        owner = BDObjects::personName(owner_id, group, all);
         if (!owner.empty()) { a["owner"] = owner; a["owner_id"] = owner_id; }
         if (all) creator = BDObjects::personName(p.permissions.getCreator(), false);
     }
@@ -100,7 +100,7 @@ LLSD nearbyObjects(const LLSD& args)
     for (const BDRules::Thing& thing : BDRules::nearest(BDObjects::around(), radius, "", 1000)) ids.push_back(thing.id);
     BDObjects::ask(ids, 6.f);
 
-    LLSD objects = LLSD::emptyArray();
+    std::vector<LLUUID> chosen;
     S32 unnamed = 0, matched = 0;
     for (const LLUUID& id : ids)
     {
@@ -114,7 +114,13 @@ LLSD nearbyObjects(const LLSD& args)
         if (args["scripted"].asBoolean() && !object->flagScripted()) continue;
         if (args["for_sale"].asBoolean() && !(p && p->sale.isForSale())) continue;
         if (++matched > static_cast<S32>(most)) continue;
-        try { objects.append(describe(thing.id, false)); }
+        chosen.push_back(thing.id);
+    }
+    BDObjects::askOwnerNames(chosen, 3.f);
+    LLSD objects = LLSD::emptyArray();
+    for (const LLUUID& id : chosen)
+    {
+        try { objects.append(describe(id, false)); }
         catch (const BDError&) { --matched; } // it went away just now
     }
     LLSD a = LLSD().with("count", static_cast<S32>(objects.size())).with("objects", objects);
@@ -148,6 +154,7 @@ LLSD describeItem(LLViewerObject* prim, const LLViewerInventoryItem* item)
 LLSD objectContents(const LLSD& args)
 {
     const LLUUID id = BDObjects::find(args["object"].asString(), args["prim"].asString());
+    if (!RlvActions::canEdit(BDObjects::get(id))) throw BDError("RLV doesn't allow looking inside.");
     const LLUUID root_id = BDObjects::get(id)->getRootEdit()->getID();
     std::vector<LLUUID> prims{ root_id };
     for (LLViewerObject* child : BDObjects::get(root_id)->getChildren())

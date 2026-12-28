@@ -82,7 +82,7 @@ json::object toAnswer(const LLSD& answer, bool world_text)
     {
         if (key != "ok") object[key] = value;
     }
-    if (world_text && answer["ok"].asBoolean()) object["note"] = NOTE;
+    if (world_text) object["note"] = NOTE; // an error can quote it too
     return object;
 }
 

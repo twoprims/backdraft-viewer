@@ -211,6 +211,7 @@ LLSD Watch::answer(const LLSD& args, const BDContext& context)
         folder = BDCommands::findInventory(args["folder"].asString(), true);
     }
 
+    BDCommands::mustBeOn();
     const LLNotificationPtr notification = LLNotifications::instance().find(prompt.id);
     if (!notification || !notification->isActive())
     {
@@ -251,7 +252,7 @@ LLSD Watch::answer(const LLSD& args, const BDContext& context)
         }
         else
         {
-            response[accept ? "Keep" : "Discard"] = true;
+            response[accept ? (notification->getName() == "UserGiveItemLegacy" ? "Accept" : "Keep") : "Discard"] = true;
             if (folder.notNull())
             {
                 response["accept_in"] = true;
@@ -268,6 +269,7 @@ LLSD touchObject(const LLSD& args)
 {
     const LLUUID id = BDObjects::find(args["object"].asString(), args["prim"].asString());
     BDObjects::ask({ id }, 3.f);
+    BDCommands::mustBeOn(); // a touch can make a script pay
     LLViewerObject* object = BDObjects::get(id);
     if (!RlvActions::canTouch(object)) throw BDError("RLV doesn't allow touching it.");
     if (!object->flagHandleTouch() && !object->getRootEdit()->flagHandleTouch()) throw BDError("Nothing in it answers a touch.");

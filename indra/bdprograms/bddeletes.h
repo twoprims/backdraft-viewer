@@ -51,6 +51,7 @@ public:
         F64 asked = 0, shown = 0;
         State state = State::Asked;
         std::string said;
+        bool sent = false;                      // it was asked for, so it can still happen after it Failed
         bool isOpen() const { return state == State::Asked || state == State::Deleting; }
     };
 
@@ -65,7 +66,7 @@ public:
     void stop();
     /// Why nothing may be deleted after all, given what is inside now; or empty.
     std::string changed(S32 number, const std::vector<Item>& inside) const;
-    void finish(S32 number, bool ok, const std::string& said);
+    void finish(S32 number, bool ok, const std::string& said, bool sent = false);
 
     const Request& get(S32 number) const;       // throws a BDError
     const Request* open() const;

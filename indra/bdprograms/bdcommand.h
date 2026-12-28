@@ -46,7 +46,13 @@ struct BDContext
 };
 
 /// A command failed for a reason worth telling the program.
-struct BDError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct BDError : std::runtime_error
+{
+    using std::runtime_error::runtime_error;
+    /// `log`: what the log gets instead, when the error quotes text that doesn't belong there.
+    BDError(const std::string& what, const std::string& log) : std::runtime_error(what), log(log) {}
+    std::string log;
+};
 
 struct BDCommand
 {
@@ -60,6 +66,8 @@ struct BDCommand
     bool worldText = true;                  // its answer can hold text from other people and objects
     bool queued = true;                     // false: it only waits, so others needn't wait for it
     bool quiet = false;                     // true: only logged when it fails
+    /// Says yes to what may go on while the person has it paused: only asking about something already begun.
+    std::function<bool(const LLSD& args)> whilePaused;
 };
 
 #endif // BD_COMMAND_H

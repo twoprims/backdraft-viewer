@@ -43,6 +43,9 @@ namespace BDCommands
     /// Waits until the viewer knows what is in it. Throws a BDError.
     void loadInventory(const LLUUID& folder);
 
+    /// Before doing anything after a wait: the person may have pressed Stop meanwhile. Throws a BDError.
+    void mustBeOn();
+
     std::vector<BDCommand> changes();
     void stopChanges();
     // For the box that asks the person. Commands must not use these.

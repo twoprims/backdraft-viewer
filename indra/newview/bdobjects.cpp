@@ -291,7 +291,7 @@ BDObjects::Text BDObjects::readText(const LLUUID& prim_id, const LLUUID& item_id
     const LLPermissions& p = item->getPermissions();
     const bool rlv = RlvActions::hasBehaviour(script ? RLV_BHVR_VIEWSCRIPT : RLV_BHVR_VIEWNOTE) || !RlvActions::canEdit(prim)
         || (prim->isAttachment() && gRlvAttachmentLocks.isLockedAttachment(prim->getRootEdit()));
-    if (auto no = BDRules::mayNotRead(script, gAgent.allowOperation(PERM_COPY, p, GP_OBJECT_MANIPULATE), gAgent.allowOperation(PERM_MODIFY, p, GP_OBJECT_MANIPULATE), rlv)) throw BDError(*no);
+    if (auto no = BDRules::mayNotRead(script, gAgent.allowOperation(PERM_COPY, p, GP_OBJECT_MANIPULATE), gAgent.allowOperation(PERM_MODIFY, p, GP_OBJECT_MANIPULATE), rlv)) throw MayNotRead(*no);
 
     LLEventMailDrop pump("BDReadText." + LLUUID::generateNewID().asString(), true);
     gAssetStorage->getInvItemAsset(prim->getRegion()->getHost(), gAgent.getID(), gAgent.getSessionID(), p.getOwner(), prim_id, item_id, item->getAssetUUID(), item->getType(),
@@ -324,7 +324,7 @@ std::string BDObjects::stamp(const LLInventoryItem* item)
     return item->getAssetUUID().asString() + std::to_string(item->getType()) + "/" + std::to_string(item->getCreationDate()) + "/" + std::to_string(item->getPermissions().getMaskNextOwner()) + "/" + item->getName() + "/" + item->getDescription();
 }
 
-std::string BDObjects::personName(const LLUUID& id, bool group)
+std::string BDObjects::personName(const LLUUID& id, bool group, bool wait)
 {
     if (id.isNull()) return "";
     if (id == gAgent.getID()) return "you";
@@ -334,9 +334,36 @@ std::string BDObjects::personName(const LLUUID& id, bool group)
         std::string name;
         LLAvatarName avatar;
         if (group ? gCacheName->getGroupName(id, name) : LLAvatarNameCache::get(id, &avatar)) return group ? name : avatar.getUserName();
+        if (!wait) break;
         llcoro::suspendUntilTimeout(0.1f);
     }
     return "";
+}
+
+void BDObjects::askOwnerNames(const std::vector<LLUUID>& objects, F32 seconds)
+{
+    std::map<LLUUID, bool> owners; // and whether it's a group
+    for (const LLUUID& id : objects)
+    {
+        const Properties* p = properties(id);
+        if (!p) continue;
+        const bool group = p->permissions.isGroupOwned();
+        const LLUUID owner = group ? p->permissions.getGroup() : p->permissions.getOwner();
+        if (owner.notNull() && owner != gAgent.getID()) owners[owner] = group;
+    }
+    const F64 start = LLTimer::getTotalSeconds();
+    while (true)
+    {
+        // Looking for a name also asks for it.
+        for (auto it = owners.begin(); it != owners.end();)
+        {
+            std::string name;
+            LLAvatarName avatar;
+            it = (it->second ? gCacheName->getGroupName(it->first, name) : LLAvatarNameCache::get(it->first, &avatar)) ? owners.erase(it) : std::next(it);
+        }
+        if (owners.empty() || LLTimer::getTotalSeconds() - start > seconds) return;
+        llcoro::suspendUntilTimeout(0.1f);
+    }
 }
 
 std::string BDObjects::typeName(const LLInventoryItem* item)

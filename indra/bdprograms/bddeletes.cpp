@@ -134,12 +134,13 @@ std::string BDDeletes::changed(S32 number, const std::vector<Item>& inside) cons
     return "";
 }
 
-void BDDeletes::finish(S32 number, bool ok, const std::string& said)
+void BDDeletes::finish(S32 number, bool ok, const std::string& said, bool sent)
 {
     Request* one = find(number);
     if (!one || one->state != State::Deleting) return;
     one->state = ok ? State::Deleted : State::Failed;
     one->said = said;
+    one->sent = sent;
 }
 
 void BDDeletes::refuseChange(const LLUUID& root) const

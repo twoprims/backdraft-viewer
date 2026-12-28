@@ -75,7 +75,7 @@ F64 now() { return LLTimer::getTotalSeconds(); }
 /// Ask this again right before each change: everything may be different after a wait. `add`: only to put something in.
 LLViewerObject* changeable(const LLUUID& id, bool add = false)
 {
-    if (BDPrograms::instance().state() != BDPrograms::State::On) throw BDError("Programs may not use Backdraft any more.");
+    BDCommands::mustBeOn();
     LLViewerObject* prim = BDObjects::get(id);
     LLViewerObject* root = prim->getRootEdit();
     deletes().refuseChange(root->getID());
@@ -175,6 +175,7 @@ LLUUID experienceOf(const LLUUID& prim, const LLUUID& item)
     LLExperienceCache::instance().fetchAssociatedExperience(prim, item, [name = pump.getName()](const LLSD& experience) { LLEventPumps::instance().post(name, experience.isMap() ? experience : LLSD::emptyMap()); });
     const LLSD answer = llcoro::suspendUntilEventOnWithTimeout(pump, 15.f, LLSD().with("timeout", true));
     if (answer.has("timeout")) throw BDError("Second Life didn't say whether the script is in an experience, so nothing was changed. Try again.");
+    if (answer.has("error") && answer["error"].asInteger() != -1) throw BDError("Second Life couldn't say whether the script is in an experience, so nothing was changed. Try again."); // -1: it is in none
     return answer[LLExperienceCache::EXPERIENCE_ID].asUUID();
 }
 
@@ -221,6 +222,7 @@ LLSD writeObjectText(const LLSD& args)
         else if (compile_for == "luau" && !lua) compile_for = "lsl-luau";
         const LLUUID experience = experienceOf(prim, id);
         backup = backUp(objectName(prim), item, old.text);
+        BDObjects::refreshContents(prim); // so that mayWrite sees what somebody else has just saved
         const std::string url = mayWrite()->getRegion()->getCapability("UpdateScriptTask");
         const LLSD result = uploaded(url, 60.f, [&](auto finish, auto failed) { return std::make_shared<LLScriptAssetUpload>(prim, id, compile_for, running, experience, new_text, finish, failed); });
         const bool compiled = result["compiled"].asBoolean();
@@ -243,6 +245,7 @@ LLSD writeObjectText(const LLSD& args)
         notecard.exportStream(stream);
         if (new_text.size() > static_cast<size_t>(LLNotecard::MAX_SIZE)) throw BDError("That's too long for a notecard: at most " + std::to_string(static_cast<S32>(LLNotecard::MAX_SIZE)) + " bytes.");
         backup = backUp(object, item, old.text);
+        BDObjects::refreshContents(prim);
         const std::string url = mayWrite()->getRegion()->getCapability("UpdateNotecardTaskInventory");
         uploaded(url, 30.f, [&](auto finish, auto failed) { return std::make_shared<LLBufferedAssetUploadInfo>(prim, id, LLAssetType::AT_NOTECARD, stream.str(), finish, failed); });
         said = "saved " + quoted(name);
@@ -469,7 +472,7 @@ void deleteWhenAnswered(S32 number, const std::string& program)
         book->tick(now());
     }
     const std::string what = std::to_string(request.items.size()) + (request.items.size() == 1 ? " item" : " items") + " in " + quoted(request.object_name);
-    bool ok = false;
+    bool ok = false, sent = false;
     std::string said;
     switch (book->get(number).state)
     {
@@ -485,6 +488,7 @@ void deleteWhenAnswered(S32 number, const std::string& program)
             if (book->get(number).state != State::Deleting) throw BDError("nothing was deleted: programs were switched off");
             if (!prim->permModify() || !RlvActions::canEdit(prim) || (prim->isAttachment() && gRlvAttachmentLocks.isLockedAttachment(prim->getRootEdit()))) throw BDError("nothing was deleted: the object can't be changed any more");
             for (const auto& item : request.items) prim->removeInventory(item.id);
+            sent = true;
             size_t left = 0;
             confirmed(request.prim, [&]
             {
@@ -497,7 +501,7 @@ void deleteWhenAnswered(S32 number, const std::string& program)
             said = "deleted " + what;
         }
         catch (const BDError& e) { said = e.what(); }
-        book->finish(number, ok, said);
+        book->finish(number, ok, said, sent);
         break;
     default: return; // switched off or logged out
     }
@@ -519,6 +523,7 @@ LLSD deleteFromObject(const LLSD& args, const BDContext& context)
         BDObjects::ask({ prim }, 5.f);
         BDObjects::refreshContents(prim);
         std::vector<BDDeletes::Item> items;
+        std::vector<Item> found; // the same ones: the viewer's list can be empty for a moment after a wait
         for (const LLSD& one : llsd::inArray(args["items"]))
         {
             if (!LLUUID::validate(one.asString())) throw BDError("Name the items to delete by UUID, from object_contents.");
@@ -526,6 +531,7 @@ LLSD deleteFromObject(const LLSD& args, const BDContext& context)
             if (!item) throw BDError("Nothing inside has the UUID " + one.asString() + ".");
             if (std::any_of(items.begin(), items.end(), [&](const auto& other) { return other.id == item->getUUID(); })) continue;
             items.push_back({ item->getUUID(), item->getName(), BDObjects::typeName(item), "can't be backed up", BDObjects::stamp(item) });
+            found.push_back(item);
         }
         if (items.size() > BDDeletes::MOST_ITEMS) deletes().ask(prim, prim, "", items, now()); // says that it is too many
         // The same question again, or another box: known before anything is backed up a second time.
@@ -535,13 +541,29 @@ LLSD deleteFromObject(const LLSD& args, const BDContext& context)
         else
         {
             changeable(prim);
-            for (auto& item : items)
+            for (size_t i = 0; i < items.size(); ++i)
             {
+                BDDeletes::Item& item = items[i];
                 if (item.type != "script" && item.type != "notecard") continue;
                 BDObjects::Text text;
-                try { text = BDObjects::readText(prim, item.id); }
-                catch (const BDError&) { continue; } // the box says so
-                backUp(name, inside(prim, item.id), text.text);
+                bool read = false, may = true;
+                for (int tries = 0; !read && may && tries < 2; ++tries)
+                {
+                    if (tries)
+                    {
+                        BDObjects::refreshContents(prim);
+                        if (!inside(prim, item.id)) throw BDError("\"" + item.name + "\" is no longer inside. Look again first.");
+                    }
+                    try { text = BDObjects::readText(prim, item.id); read = true; }
+                    catch (const BDObjects::MayNotRead&) { may = false; }
+                    catch (const BDError&) {}
+                }
+                if (!read) // the box says so
+                {
+                    if (may) item.backup = "couldn't be read";
+                    continue;
+                }
+                backUp(name, found[i], text.text);
                 item.backup = text.embedded.empty() ? "backed up" : "only its text is backed up";
             }
             const bool nothing_open = !deletes().open();
@@ -568,7 +590,7 @@ LLSD deleteFromObject(const LLSD& args, const BDContext& context)
     case BDDeletes::State::Kept: a["why"] = "The person chose to keep them."; break;
     case BDDeletes::State::Late: a["why"] = "Nobody answered within 5 minutes, so nothing was deleted."; break;
     case BDDeletes::State::Stopped: a["why"] = "Programs were switched off, or the avatar logged out."; break;
-    case BDDeletes::State::Failed: a["why"] = request.said; break;
+    case BDDeletes::State::Failed: a["why"] = request.said; if (request.sent) a["sent"] = true; break;
     case BDDeletes::State::Deleted: break;
     }
     return a;
@@ -584,6 +606,11 @@ const BDDeletes::Request* BDCommands::deleteRequest(S32 number)
 void BDCommands::deleteShown(S32 number) { if (sDeletes) sDeletes->shown(number, now()); }
 bool BDCommands::deleteMayClick(S32 number) { return sDeletes && sDeletes->mayClick(number, now()); }
 void BDCommands::deleteAnswer(S32 number, bool yes) { if (sDeletes) sDeletes->answer(number, yes, now()); }
+
+void BDCommands::mustBeOn()
+{
+    if (BDPrograms::instance().state() != BDPrograms::State::On) throw BDError("Programs may not use Backdraft any more.");
+}
 
 void BDCommands::stopChanges()
 {
@@ -608,9 +635,10 @@ std::vector<BDCommand> BDCommands::changes()
         return c;
     };
 
-    BDCommand remove = make("delete_from_object", "Asks the person to let you delete items from inside an object. A box opens in Backdraft, and only they can answer it. There is no Trash: this can't be undone, so ask only for what they want gone. If the answer says waiting, call it again with only `request`. Nothing is deleted if any of the items changed meanwhile.",
+    BDCommand remove = make("delete_from_object", "Asks the person to let you delete items from inside an object. A box opens in Backdraft, and only they can answer it. There is no Trash: this can't be undone, so ask only for what they want gone. If the answer says waiting, call it again with only `request`. Nothing is deleted if any of the items changed meanwhile. If it answers deleted false with sent true, the delete was asked for and may still happen: look with object_contents.",
         { { "object", "string", "The object: its UUID, or its exact name if only one nearby has it." }, prim, { "items", "strings", "The UUIDs of the items inside, at most 50." }, { "request", "integer", "To go on waiting for an earlier answer: its number, and nothing else." } }, nullptr);
     remove.run = deleteFromObject;
+    remove.whilePaused = [](const LLSD& args) { return args.has("request"); };
     remove.queued = false; // others needn't wait for the person
     remove.quiet = true;   // the box's own story is logged when it ends
 

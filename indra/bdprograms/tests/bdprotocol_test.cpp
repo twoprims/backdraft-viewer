@@ -50,6 +50,8 @@ struct protocol_data
         protocol.add(c);
         c = BDCommand(); c.name = "wipe"; c.permission = BDPermission::Change; c.changes = true; c.worldText = false; c.run = [](const LLSD&, const BDContext&) -> LLSD { throw BDError("It won't \"go\"."); };
         protocol.add(c);
+        c = BDCommand(); c.name = "press"; c.permission = BDPermission::Read; c.run = [](const LLSD&, const BDContext&) -> LLSD { throw BDError("It has: \"Red\"."); };
+        protocol.add(c);
         c = BDCommand(); c.name = "walk"; c.permission = BDPermission::Move; c.run = [](const LLSD&, const BDContext&) { return LLSD(); };
         protocol.add(c);
     }
@@ -91,6 +93,7 @@ template<> template<> void protocol_test::test<2>()
     json::value a = ask("POST", "/api/call/wipe", "{}");
     ensure_equals("it says why", a.at("error").as_string(), "It won't \"go\"."); ensure_equals("422", status, 422); ensure("not ok", !a.at("ok").as_bool());
     ensure("nothing from in-world", !a.as_object().contains("note"));
+    ensure("an error can quote in-world text", ask("POST", "/api/call/press", "{}").as_object().contains("note"));
     ask("POST", "/api/call/nothing", "{}"); ensure_equals("no such command", status, 404);
     ask("GET", "/elsewhere"); ensure_equals("no such address", status, 404);
     ask("GET", "/api/call/look"); ensure_equals("only POST runs commands", status, 404);

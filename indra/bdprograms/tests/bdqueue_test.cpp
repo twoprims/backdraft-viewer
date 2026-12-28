@@ -126,6 +126,28 @@ template<> template<> void queue_test::test<5>()
     ensure_equals("d", answers.at(3), "d 200 Did d");
 }
 
+template<> template<> void queue_test::test<20>()
+{
+    set_test_name("Pause lets a program go on asking about what it began");
+    BDCommand c = command("ask");
+    c.queued = false;
+    c.whilePaused = [](const LLSD& args) { return args.has("request"); };
+    auto send = [&](const LLSD& args) { queue.add(c, args, who(), [this](int status, LLSD) { answers.push_back(std::to_string(status)); }); all(); };
+    queue.pause(true);
+    send(LLSD().with("request", 1)); ensure_equals("a question", answers.back(), "200");
+    send(LLSD().with("object", "x")); ensure_equals("something new", answers.back(), "422");
+    queue.stop();
+    send(LLSD().with("request", 1)); ensure_equals("not after Stop", answers.back(), "422");
+}
+
+template<> template<> void queue_test::test<21>()
+{
+    set_test_name("an error can keep in-world text out of the log");
+    add(command("a", []() -> LLSD { throw BDError("The menu has \"secret\".", "There is no such button."); })); all();
+    ensure_equals("the program hears all", answers.back(), "a 422 The menu has \"secret\".");
+    ensure_equals("the log doesn't", log.back(), "tester a failed There is no such button.");
+}
+
 template<> template<> void queue_test::test<6>()
 {
     set_test_name("Stop is for good");

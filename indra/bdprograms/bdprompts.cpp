@@ -93,5 +93,5 @@ void BDPrompts::checkAnswer(const Prompt& prompt, const LLSD& args)
         }
         all += (all.empty() ? "\"" : ", \"") + one.asString() + "\"";
     }
-    throw BDError("The menu has no button \"" + button + "\". It has: " + all + ".");
+    throw BDError("The menu has no button \"" + button + "\". It has: " + all + ".", "The menu has no such button.");
 }
