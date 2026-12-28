@@ -26,6 +26,8 @@
 
 #include "llviewerprecompiledheaders.h"
 #include "llviewermessage.h"
+#include "bdobjects.h"  // Local change: programs on this computer
+#include "bdprograms.h" // Local change: programs on this computer
 
 // Linden libraries
 #include "llanimationstates.h"
@@ -4896,6 +4898,9 @@ void process_object_properties(LLMessageSystem *msg, void**user_data)
     }
 
     PermissionsTracker::instance().objectPropertiesCallback(msg);
+
+    // Local change: programs on this computer
+    if (BDPrograms::instanceExists() && BDPrograms::instance().state() == BDPrograms::State::On) BDObjects::onProperties(msg);
 }
 // </FS:Techwolf Lupindo> area search
 

@@ -27,9 +27,16 @@
 
 #include "bdevents.h"
 
+#include "lluuid.h"
+
 namespace BDCommands
 {
     std::vector<BDCommand> status(std::shared_ptr<BDEvents> events);
+    std::vector<BDCommand> objects();
+    std::vector<BDCommand> inventory();
+
+    /// By path or UUID. Throws a BDError.
+    LLUUID findInventory(const std::string& wanted, bool folder);
 }
 
 #endif // BD_COMMANDS_H

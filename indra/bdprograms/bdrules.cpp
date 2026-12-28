@@ -31,6 +31,7 @@
 #include "llstring.h"
 
 #include <algorithm>
+#include <sstream>
 
 LLUUID BDRules::pick(const std::vector<Thing>& things, const std::string& wanted, const std::string& kind)
 {
@@ -69,6 +70,34 @@ std::vector<BDRules::Thing> BDRules::nearest(std::vector<Thing> things, F32 radi
     std::stable_sort(things.begin(), things.end(), [](const Thing& a, const Thing& b) { return a.distance < b.distance; });
     if (things.size() > most) things.resize(most);
     return things;
+}
+
+bool BDRules::matches(const std::string& text, const std::string& query)
+{
+    std::string name = text, wanted = query;
+    LLStringUtil::toLower(name);
+    LLStringUtil::toLower(wanted);
+    if (wanted.find_first_of("*?") == std::string::npos)
+    {
+        std::istringstream words(wanted);
+        bool any = false;
+        for (std::string word; words >> word; any = true)
+        {
+            if (name.find(word) == std::string::npos) return false;
+        }
+        return any;
+    }
+    // On a mismatch, only the last star has to take one more character.
+    size_t n = 0, w = 0, star = std::string::npos, from = 0;
+    while (n < name.size())
+    {
+        if (w < wanted.size() && wanted[w] == '*') { star = w++; from = n; }
+        else if (w < wanted.size() && (wanted[w] == '?' || wanted[w] == name[n])) { ++w; ++n; }
+        else if (star != std::string::npos) { w = star + 1; n = ++from; }
+        else return false;
+    }
+    while (w < wanted.size() && wanted[w] == '*') ++w;
+    return w == wanted.size();
 }
 
 std::optional<std::string> BDRules::mayNotRead(bool script, bool copy, bool modify, bool rlv_stops_it)

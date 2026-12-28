@@ -41,6 +41,9 @@ namespace BDRules
     /// The nearest first, within the radius, with this in the name (whatever the capitals).
     std::vector<Thing> nearest(std::vector<Thing> things, F32 radius, const std::string& part, size_t most);
 
+    /// All the words of the query are in the name; or, with * or ?, the whole name fits it. Whatever the capitals.
+    bool matches(const std::string& name, const std::string& query);
+
     /// Why the text of a script or notecard may not be read, if so.
     std::optional<std::string> mayNotRead(bool script, bool copy, bool modify, bool rlv_stops_it);
 }

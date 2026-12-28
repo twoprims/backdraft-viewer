@@ -27,6 +27,7 @@
 #include "bdprograms.h"
 
 #include "bdcommands.h"
+#include "bdobjects.h"
 
 #include "llagentui.h"
 #include "llcoros.h"
@@ -156,6 +157,7 @@ void BDPrograms::stop()
         mProtocol.reset();
         mQueue.reset();
         mEvents.reset();
+        BDObjects::forget();
         LLFile::remove(accessFile());
         LL_INFOS("Programs") << "Programs can no longer use the viewer" << LL_ENDL;
     }
@@ -187,7 +189,7 @@ void BDPrograms::add(BDCommand command)
 
 void BDPrograms::addCommands()
 {
-    for (const auto& group : { BDCommands::status(mEvents) })
+    for (const auto& group : { BDCommands::status(mEvents), BDCommands::objects(), BDCommands::inventory() })
     {
         for (const BDCommand& command : group) add(command);
     }

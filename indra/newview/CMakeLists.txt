@@ -96,8 +96,11 @@ set(viewer_SOURCE_FILES
     ao.cpp
     aoengine.cpp
     aoset.cpp
+    bdcommands_inventory.cpp
+    bdcommands_objects.cpp
     bdcommands_status.cpp
     bdfloaterprograms.cpp
+    bdobjects.cpp
     bdpanelprograms.cpp
     bdprograms.cpp
     chatbar_as_cmdline.cpp
@@ -984,6 +987,7 @@ set(viewer_HEADER_FILES
     aoset.h
     bdcommands.h
     bdfloaterprograms.h
+    bdobjects.h
     bdpanelprograms.h
     bdprograms.h
     chatbar_as_cmdline.h

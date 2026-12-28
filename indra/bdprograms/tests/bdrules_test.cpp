@@ -88,4 +88,15 @@ template<> template<> void rules_test::test<4>()
     ensure("RLV, script", BDRules::mayNotRead(true, true, true, true).has_value());
     ensure("RLV, notecard", BDRules::mayNotRead(false, true, true, true).has_value());
 }
+
+template<> template<> void rules_test::test<5>()
+{
+    set_test_name("finds names by words or wildcards");
+    ensure("all the words", BDRules::matches("Red Leather Boots", "boots red"));
+    ensure("one is missing", !BDRules::matches("Red Leather Boots", "boots blue"));
+    ensure("wildcards fit the whole name", BDRules::matches("Boots v2", "boots v?") && BDRules::matches("Boots v2", "*V2") && BDRules::matches("abcabd", "*abd"));
+    ensure("and not a part", !BDRules::matches("My Boots v2", "boots*") && !BDRules::matches("Boots", "boots?"));
+    ensure("nothing fits nothing", !BDRules::matches("Boots", "") && !BDRules::matches("Boots", "  "));
+    ensure("many stars end soon", !BDRules::matches(std::string(120, 'a'), "*a*a*a*a*a*a*a*a*a*a*a*b"));
+}
 }
