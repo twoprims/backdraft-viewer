@@ -172,6 +172,7 @@ template<> template<> void server_test::test<7>()
     ensure_equals("not listening", send(port, ask("/", "")), "no connection");
     ensure_equals("no port", server.port(), U16(0));
     ensure("starts again", server.start(FIRST, FIRST + 5, echo));
+    ensure_equals("on the same port", server.port(), port);
     ensure("answers", has(send(server.port(), ask("/", "")), "200"));
     server.stop(); server.stop();
 }

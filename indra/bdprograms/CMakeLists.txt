@@ -11,13 +11,20 @@ include(websocketpp)
 
 set(bdprograms_SOURCE_FILES
     bdaccess.cpp
+    bdevents.cpp
     bdhttpserver.cpp
+    bdprotocol.cpp
+    bdqueue.cpp
     )
 
 set(bdprograms_HEADER_FILES
     CMakeLists.txt
     bdaccess.h
+    bdcommand.h
+    bdevents.h
     bdhttpserver.h
+    bdprotocol.h
+    bdqueue.h
     )
 
 add_library(bdprograms ${bdprograms_SOURCE_FILES} ${bdprograms_HEADER_FILES})
@@ -36,6 +43,8 @@ if (BD_TESTS)
       tests/bdprograms_test.cpp
       tests/bdaccess_test.cpp
       tests/bdhttpserver_test.cpp
+      tests/bdprotocol_test.cpp
+      tests/bdqueue_test.cpp
       )
   set_target_properties(bdprograms_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}" FOLDER "Tests")
   if (WINDOWS)
