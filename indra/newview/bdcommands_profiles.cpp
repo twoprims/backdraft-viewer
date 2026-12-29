@@ -27,6 +27,7 @@
 #include "bdcommands.h"
 
 #include "bdpeople.h"
+#include "bdquestions.h"
 #include "bdrules.h"
 
 #include "llagent.h"
@@ -110,6 +111,10 @@ LLSD updateProfile(const LLSD& args)
     if (args.has("first_life_image")) change["fl_image_id"] = picture(args["first_life_image"]);
     if (args.has("in_search")) change["allow_publish"] = args["in_search"].asBoolean();
     if (!change.isDefined()) throw BDError("Say what to change.");
+    const LLSD old = read(gAgent.getID());
+    LLSD before;
+    for (const auto& [name, field] : { std::pair<const char*, const char*>{ "about", "sl_about_text" }, { "first_life", "fl_about_text" }, { "image", "sl_image_id" }, { "first_life_image", "fl_image_id" }, { "in_search", "allow_publish" } })
+        if (change.has(field)) before[name] = old[field];
     BDCommands::mustBeOn();
     call(gAgent.getID(), &change);
     const LLSD now = read(gAgent.getID());
@@ -120,7 +125,7 @@ LLSD updateProfile(const LLSD& args)
         if (!same) wrong += (wrong.empty() ? "" : ", ") + field;
     }
     if (!wrong.empty()) throw BDError("Saved, but Second Life shows something else for: " + wrong + ". It may need a moment. Look at `profile`.");
-    return LLSD().with("said", "changed the profile");
+    return LLSD().with("before", before).with("said", "changed the profile");
 }
 
 struct PickWaiter : LLAvatarPropertiesObserver
@@ -165,6 +170,7 @@ LLSD savePick(const LLSD& args)
     if (!is_new && args["pick"].asString().empty()) throw BDError("`pick` is empty. Leave it out to make a new one.");
     const LLUUID id = findPick(args["pick"].asString(), &how_many);
     LLPickData pick;
+    LLSD before;
     if (is_new)
     {
         if (static_cast<S32>(how_many) >= LLAgentPicksInfo::getMaxNumberOfPicks()) throw BDError("The profile is full: " + std::to_string(how_many) + " picks.");
@@ -179,6 +185,7 @@ LLSD savePick(const LLSD& args)
     else
     {
         pick = readPick(id);
+        before = LLSD().with("name", pick.name).with("description", pick.desc).with("snapshot", orNull(pick.snapshot_id));
     }
     if (args.has("name")) pick.name = args["name"].asString();
     if (args.has("description")) pick.desc = args["description"].asString();
@@ -195,13 +202,18 @@ LLSD savePick(const LLSD& args)
     llcoro::suspendUntilTimeout(1.f);
     const LLPickData now = readPick(pick.pick_id);
     if (now.name != pick.name || now.desc != pick.desc || now.snapshot_id != pick.snapshot_id) throw BDError("Sent, but Second Life shows something else. Look at `profile` in a moment.");
-    return LLSD().with("pick", pick.pick_id).with("name", pick.name).with("said", is_new ? "made the pick" : "changed the pick");
+    LLSD a = LLSD().with("pick", pick.pick_id).with("name", pick.name).with("said", is_new ? "made the pick" : "changed the pick");
+    if (!is_new) a["before"] = before;
+    return a;
 }
 
-LLSD deletePick(const LLSD& args)
+LLSD deletePick(const LLSD& args, const BDContext& context)
 {
     const LLUUID id = findPick(args["pick"].asString());
     if (id.isNull()) throw BDError("Say which pick.");
+    const LLPickData old = readPick(id);
+    if (auto answer = BDCommands::askPerson(context, "delete_pick", "A program wants to delete the pick " + BDQuestions::quoted(old.name) + " from your profile.\n\nIt can't be brought back."))
+        return *answer;
     BDCommands::mustBeOn();
     LLAvatarPropertiesProcessor::getInstance()->sendPickDelete(id);
     for (int i = 0; i < 5; ++i)
@@ -210,7 +222,7 @@ LLSD deletePick(const LLSD& args)
         const LLSD p = read(gAgent.getID());
         bool there = false;
         for (const LLSD& k : llsd::inArray(p["picks"])) there = there || k["id"].asUUID() == id;
-        if (!there) return LLSD().with("said", "deleted the pick");
+        if (!there) return LLSD().with("before", LLSD().with("name", old.name).with("description", old.desc).with("snapshot", orNull(old.snapshot_id))).with("said", "deleted the pick");
     }
     throw BDError("Second Life still shows the pick. Look at `profile` in a moment.");
 }
@@ -218,7 +230,7 @@ LLSD deletePick(const LLSD& args)
 
 std::vector<BDCommand> BDCommands::profiles()
 {
-    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))
+    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, auto run)
     {
         BDCommand c;
         c.name = name;
@@ -226,8 +238,10 @@ std::vector<BDCommand> BDCommands::profiles()
         c.description = description;
         c.params = std::move(params);
         c.changes = permission == BDPermission::Social;
-        c.worldText = !c.changes;
-        c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
+        c.worldText = true; // a pick's old text may come from the land
+        c.queued = c.name != "delete_pick"; // others needn't wait for the person
+        if constexpr (std::is_invocable_v<decltype(run), const LLSD&, const BDContext&>) c.run = run;
+        else c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
         return c;
     };
     const char* PICTURE = "A full-permission texture or snapshot in the inventory (path or UUID), or \"none\".";
@@ -237,6 +251,6 @@ std::vector<BDCommand> BDCommands::profiles()
             { "about", "string", "The About text." }, { "first_life", "string", "The First Life text." }, { "image", "string", PICTURE }, { "first_life_image", "string", PICTURE }, { "in_search", "boolean", "Show the profile in search." } }, updateProfile),
         make("save_pick", BDPermission::Social, "Makes a pick of the place where the avatar is, or changes one, whose place stays.", {
             { "pick", "string", "The pick to change, by name or UUID. Without it, a new one." }, { "name", "string", "Its name (a new one: the parcel's)." }, { "description", "string", "Its text (a new one: the parcel's)." }, { "snapshot", "string", PICTURE } }, savePick),
-        make("delete_pick", BDPermission::Social, "Deletes a pick from the avatar's own profile. It can't be brought back.", { { "pick", "string", "Its name or UUID.", true } }, deletePick),
+        make("delete_pick", BDPermission::Social, "Deletes a pick from the avatar's own profile. It can't be brought back. A box in Backdraft asks the person first. If the answer says waiting, call it again in the same way.", { { "pick", "string", "Its name or UUID.", true } }, deletePick),
     };
 }

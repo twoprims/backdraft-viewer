@@ -86,9 +86,10 @@ LLSD place(const LLSD& args)
     const LLParcelData p = BDPlaces::info(LLUUID(wanted));
     const LLVector3 at = inRegion(LLVector3d(p.global_x, p.global_y, p.global_z));
     LLSD a = LLSD().with("id", p.parcel_id).with("name", p.name).with("region", p.sim_name).with("position", positionOf(at)).with("slurl", LLSLURL(p.sim_name, at).getSLURLString())
-        .with("owner_id", p.owner_id).with("area", p.actual_area).with("traffic", ll_round(p.dwell)).with("rating", p.flags & 0x2 ? "adult" : p.flags & 0x1 ? "moderate" : "general").with("description", p.desc);
+        .with("area", p.actual_area).with("traffic", ll_round(p.dwell)).with("rating", p.flags & 0x2 ? "adult" : p.flags & 0x1 ? "moderate" : "general").with("description", p.desc);
     const std::string owner = BDPeople::name(p.owner_id);
     if (!owner.empty()) a["owner"] = owner;
+    if (p.owner_id == gAgent.getID() || RlvActions::canShowName(RlvActions::SNC_DEFAULT, p.owner_id)) a["owner_id"] = p.owner_id;
     return a;
 }
 

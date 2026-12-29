@@ -33,6 +33,7 @@
 #include "llassetstorage.h"
 #include "llexperiencecache.h"
 #include "llfilesystem.h"
+#include "llfloaterreg.h"
 #include "llnotecard.h"
 #include "llviewerassetstorage.h"
 #include "llviewerparcelmgr.h"
@@ -42,7 +43,12 @@
 
 namespace
 {
-constexpr S32 SEQUENCE = -73000; // the viewer's own requests use other numbers
+constexpr S32 SEQUENCE = -73000, NUMBERS = 1000; // from there down. The viewer's own requests use other numbers
+S32 sSequence = SEQUENCE;
+
+/// A new number for each request, so that a late answer isn't taken for the next one.
+S32 nextSequence() { return sSequence = sSequence <= SEQUENCE - NUMBERS ? SEQUENCE - 1 : sSequence - 1; }
+bool ours(S32 sequence) { return sequence < SEQUENCE && sequence >= SEQUENCE - NUMBERS; }
 
 /// Lets one command at a time wait for an answer. Each value lives in the coroutine that waits for it.
 template <typename T> struct Wait
@@ -56,8 +62,8 @@ template <typename T> struct Wait
     T*& slot;
 };
 
-struct ParcelAnswer { std::unique_ptr<LLParcel> parcel; };
-struct ListsAnswer { S32 id = 0; LLParcel scratch; U32 heard = 0; F64 last = 0; };
+struct ParcelAnswer { S32 sequence = 0; std::unique_ptr<LLParcel> parcel; };
+struct ListsAnswer { S32 id = 0, sequence = 0; LLParcel scratch; U32 heard = 0; F64 last = 0; };
 struct TrafficAnswer { S32 id = 0; std::optional<F32> traffic; };
 struct OwnersAnswer { std::vector<BDLand::Owner> owners; F64 last = 0; };
 struct CovenantAnswer { BDLand::Covenant covenant; bool here = false; };
@@ -66,6 +72,8 @@ ListsAnswer* sLists = nullptr;
 TrafficAnswer* sTraffic = nullptr;
 OwnersAnswer* sOwners = nullptr;
 CovenantAnswer* sCovenant = nullptr;
+
+bool aboutLandIsOpen() { return LLFloaterReg::instanceVisible("about_land"); }
 
 LLViewerRegion& here()
 {
@@ -94,7 +102,7 @@ BDLand::Lists readLists(S32 parcel)
     const U32 all = AL_ACCESS | AL_BAN | (experiences ? AL_ALLOW_EXPERIENCE | AL_BLOCK_EXPERIENCE : 0);
     LLMessageSystem* msg = begin("ParcelAccessListRequest");
     msg->nextBlock("Data");
-    msg->addS32("SequenceID", 0);
+    msg->addS32("SequenceID", answer.sequence = nextSequence());
     msg->addU32("Flags", all);
     msg->addS32("LocalID", parcel);
     msg->sendReliable(here().getHost());
@@ -126,7 +134,7 @@ std::unique_ptr<LLParcel> BDLand::parcel()
     const F32 west = floorf(at.mV[VX] / 4.f) * 4.f, south = floorf(at.mV[VY] / 4.f) * 4.f;
     LLMessageSystem* msg = begin("ParcelPropertiesRequest");
     msg->nextBlock("ParcelData");
-    msg->addS32("SequenceID", SEQUENCE);
+    msg->addS32("SequenceID", answer.sequence = nextSequence());
     msg->addF32("West", west);
     msg->addF32("South", south);
     msg->addF32("East", west + 4.f);
@@ -166,6 +174,7 @@ std::optional<F32> BDLand::traffic(S32 parcel)
 
 std::optional<std::vector<BDLand::Owner>> BDLand::owners(S32 parcel)
 {
+    if (aboutLandIsOpen()) throw BDError("About Land is open in the viewer, and its list of owners would get mixed up with this one. Try again when it is closed.");
     OwnersAnswer answer;
     const Wait<OwnersAnswer> wait(sOwners, &answer, "who has objects here");
     LLMessageSystem* msg = begin("ParcelObjectOwnersRequest");
@@ -210,9 +219,9 @@ bool BDLand::onParcel(LLMessageSystem* msg)
 {
     S32 sequence = 0;
     msg->getS32("ParcelData", "SequenceID", sequence);
-    if (sequence != SEQUENCE) return false;
+    if (!ours(sequence)) return false;
     const LLViewerRegion* region = LLWorld::getInstance()->getRegion(msg->getSender());
-    if (!sParcel || !region || region != gAgent.getRegion()) return true;
+    if (!sParcel || sParcel->sequence != sequence || !region || region != gAgent.getRegion()) return true;
 
     S32 id = 0, claimed = 0, claim_price = 0, rent_price = 0, area = 0, region_max = 0, region_total = 0, most = 0, owner_count = 0, group_count = 0, other_count = 0, selected = 0, clean = 0;
     LLUUID owner;
@@ -271,13 +280,15 @@ bool BDLand::onParcel(LLMessageSystem* msg)
     return true;
 }
 
-void BDLand::onLists(LLMessageSystem* msg)
+bool BDLand::onLists(LLMessageSystem* msg)
 {
-    S32 id = 0;
+    S32 id = 0, sequence = 0;
+    msg->getS32("Data", "SequenceID", sequence);
     U32 flags = 0;
     msg->getS32("Data", "LocalID", id);
     msg->getU32("Data", "Flags", flags);
-    if (!sLists || sLists->id != id || msg->getSender() != gAgent.getRegionHost()) return;
+    if (!sLists || sLists->id != id || msg->getSender() != gAgent.getRegionHost()) return ours(sequence);
+    if (ours(sequence) && sequence != sLists->sequence) return true;
     LLParcel& to = sLists->scratch;
     if (flags & AL_ACCESS) to.unpackAccessEntries(msg, &to.mAccessList);
     else if (flags & AL_BAN) to.unpackAccessEntries(msg, &to.mBanList);
@@ -285,6 +296,7 @@ void BDLand::onLists(LLMessageSystem* msg)
     else if (flags & AL_BLOCK_EXPERIENCE) to.unpackExperienceEntries(msg, EXPERIENCE_KEY_TYPE_BLOCKED);
     sLists->heard |= flags;
     sLists->last = LLTimer::getTotalSeconds();
+    return ours(sequence);
 }
 
 void BDLand::onTraffic(S32 parcel, F32 traffic) { if (sTraffic && sTraffic->id == parcel) sTraffic->traffic = traffic; }
@@ -302,7 +314,7 @@ bool BDLand::onOwners(LLMessageSystem* msg)
         if (one.id.notNull()) sOwners->owners.push_back(one);
     }
     sOwners->last = LLTimer::getTotalSeconds();
-    return true;
+    return !aboutLandIsOpen(); // opened meanwhile: the answer doesn't say who asked, so both get it
 }
 
 void BDLand::onCovenant(const std::string& estate, const LLUUID& owner, const LLUUID& notecard, U32 changed)

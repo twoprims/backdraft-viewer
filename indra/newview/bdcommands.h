@@ -32,6 +32,8 @@
 #include "llinventorytype.h"
 #include "lluuid.h"
 
+#include <optional>
+
 class LLChat;
 class LLViewerInventoryItem;
 class LLViewerObject;
@@ -73,6 +75,11 @@ namespace BDCommands
 
     /// Before doing anything after a wait: the person may have pressed Stop meanwhile. Throws a BDError.
     void mustBeOn();
+
+    /// Before what can't be undone: asks the person in a box in the viewer. Nothing: they said yes, just now. Otherwise the answer
+    /// for the program, and nothing may be done. It waits, so look again afterwards at everything that the question was about.
+    std::optional<LLSD> askPerson(const BDContext& context, const std::string& command, const std::string& text);
+    void stopAsking();
 
     // For what is in the inventory and in objects alike. Each throws a BDError if it can't be.
     void checkName(const std::string& name);

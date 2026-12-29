@@ -495,7 +495,7 @@ LLUUID saveGesture(const LLUUID& id, const std::string& trigger, const std::stri
     return saved("UpdateGestureAgentInventory", 30.f, [&](auto finish, auto failed) { return std::make_shared<LLBufferedAssetUploadInfo>(id, LLAssetType::AT_GESTURE, text, finish, failed); })["asset"].asUUID();
 }
 
-LLSD makeItem(const LLSD& args)
+LLSD makeItem(const LLSD& args, const BDContext& context)
 {
     const std::string type = args["type"].asString(), name = args["name"].asString(), text = args["text"].asString(), trigger = args["trigger"].asString(), replace_with = args["replace_with"].asString();
     const bool script = type == "script", gesture = type == "gesture";
@@ -504,6 +504,7 @@ LLSD makeItem(const LLSD& args)
     if (gesture ? args.has("text") || args.has("mono") : args.has("trigger") || args.has("replace_with") || args.has("active")) throw BDError("`trigger`, `replace_with` and `active` are for gestures, `text` and `mono` for the others.");
     if (!script && args.has("mono")) throw BDError("`mono` is for scripts.");
     if (gesture && trigger.empty()) throw BDError("A gesture needs a `trigger`.");
+    if (gesture && !replace_with.empty() && (!args.has("active") || args["active"].asBoolean()) && !context.allowed.count(BDPermission::SendChat)) throw BDError("That gesture says something in chat, and this program may not send chat. With `active` false it can still be made.");
     if ((trigger + replace_with).find_first_of("\r\n") != std::string::npos) throw BDError("A gesture's texts are one line each.");
     if (auto no = BDRules::mayNotReplace(text, 0)) throw BDError(*no);
     const LLUUID in = destination(args, "in");
@@ -598,7 +599,7 @@ LLSD BDCommands::saveItem(const std::string& capability, const LLUUID& item, LLA
 
 std::vector<BDCommand> BDCommands::filing()
 {
-    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))
+    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, auto run)
     {
         BDCommand c;
         c.name = name;
@@ -607,7 +608,8 @@ std::vector<BDCommand> BDCommands::filing()
         c.params = std::move(params);
         c.changes = permission == BDPermission::Change;
         c.worldText = !c.changes;
-        c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
+        if constexpr (std::is_invocable_v<decltype(run), const LLSD&, const BDContext&>) c.run = run;
+        else c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
         return c;
     };
     const BDPermission CHANGE = BDPermission::Change;
@@ -624,7 +626,7 @@ std::vector<BDCommand> BDCommands::filing()
             { "type", "string", "notecard, script or gesture.", true }, { "name", "string", "At most 63 characters.", true }, { "in", "string", "The folder to make it in: path or UUID. Left out: My Inventory." },
             { "text", "string", "The notecard's text or the script's source. Left out for a script: Second Life's short starting script." }, { "mono", "boolean", "Scripts: for Mono (true, the default) or LSL2 (false)." },
             { "trigger", "string", "Gestures: what typed in chat runs it (\"/hi\")." }, { "replace_with", "string", "Gestures: what is said in its place." }, { "active", "boolean", "Gestures: switched on straight away (default true)." } }, makeItem),
-        make("rename", CHANGE, "Renames an item that may be modified, or a folder. System folders keep their names.", { ITEM, { "name", "string", "At most 63 characters.", true } }, rename),
+        make("rename", CHANGE, "Renames an item that may be modified, or a folder. System folders keep their names.", { ITEM, { "name", "string", "At most 63 characters.", true } }, [](const LLSD& args) { return rename(args); }),
         make("move", CHANGE, "Moves an item or folder into another folder, also out of the Trash. What is worn, system folders, Current Outfit, the Library and Marketplace listings stay put.", { ITEM, { "to", "string", FOLDER, true } }, move),
         make("copy", CHANGE, "Copies an item or a folder, also from the Library. Everything in a folder has to be copyable.", { ITEM, { "to", "string", FOLDER, true } }, copy),
         make("link", CHANGE, "Puts a link to an item or folder in another folder. A link to a link points at the original.", { ITEM, { "to", "string", FOLDER, true } }, link),

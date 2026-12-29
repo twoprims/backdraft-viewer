@@ -411,6 +411,7 @@ LLSD editObject(const LLSD& args)
     const LLUUID id = parts.empty() ? root : parts[0];
     static const std::vector<std::string> WHOLE{ "next_copy", "next_modify", "next_transfer", "share_with_group", "anyone_copy", "anyone_move", "locked", "group", "physical", "temporary", "phantom" };
     const bool whole = std::any_of(WHOLE.begin(), WHOLE.end(), [&](const std::string& key) { return args.has(key); });
+    if (args["temporary"].asBoolean()) throw BDError("The region deletes temporary objects for good, so programs can't make one temporary. The person can, in the build window.");
     if (whole && id != root) throw BDError("A linked part only has a name and a description of its own.");
     if (args.has("name")) BDCommands::checkName(args["name"].asString());
     const std::string description = args["description"].asString();
@@ -424,9 +425,9 @@ LLSD editObject(const LLSD& args)
     const LLPermissions perm = p->permissions;
     const bool yours = perm.getOwner() == gAgent.getID() && !perm.isGroupOwned();
     if (!object->permModify() && !(yours && args.has("locked"))) throw BDError("You may not modify this object, or it is locked.");
-    if (!yours && std::any_of(WHOLE.begin(), WHOLE.end() - 3, [&](const std::string& key) { return args.has(key); })) throw BDError("Only for what you own.");
-    if (args["temporary"].asBoolean() && !(perm.getMaskOwner() & PERM_COPY)) throw BDError("It can't be copied, and the region deletes what is temporary: it would be lost.");
+    if (!yours && std::any_of(WHOLE.begin(), WHOLE.end(), [&](const std::string& key) { return args.has(key); })) throw BDError("Only for what you own.");
     if (object->isAttachment() && (args.has("physical") || args.has("temporary") || args.has("phantom"))) throw BDError("Not for what is worn.");
+    if (args["anyone_copy"].asBoolean() && (perm.getMaskOwner() & (PERM_COPY | PERM_TRANSFER)) != (PERM_COPY | PERM_TRANSFER)) throw BDError("Anyone can only copy what you may copy and give away yourself.");
     if (args.has("next_copy") || args.has("next_modify") || args.has("next_transfer"))
     {
         auto wanted = [&](const char* key, U32 bit) { return args.has(key) ? args[key].asBoolean() : (perm.getMaskNextOwner() & bit) != 0; };
@@ -439,7 +440,6 @@ LLSD editObject(const LLSD& args)
         sendPermission(object, PERM_NEXT_OWNER, give.modify, PERM_MODIFY);
         if (!give.transfer) sendPermission(object, PERM_NEXT_OWNER, false, PERM_TRANSFER);
     }
-    if (args.has("anyone_copy") && args["anyone_copy"].asBoolean() && (perm.getMaskOwner() & (PERM_COPY | PERM_TRANSFER)) != (PERM_COPY | PERM_TRANSFER)) throw BDError("Anyone can only copy what you may copy and give away yourself.");
     if (args.has("anyone_copy")) sendPermission(object, PERM_EVERYONE, args["anyone_copy"].asBoolean(), PERM_COPY);
     if (args.has("anyone_move")) sendPermission(object, PERM_EVERYONE, args["anyone_move"].asBoolean(), PERM_MOVE);
     if (args.has("group"))
@@ -651,13 +651,20 @@ LLSD setObjectFaces(const LLSD& args)
 
     // The viewer shows it at once. If the region refuses, it sends back what it had.
     llcoro::suspendUntilTimeout(2.f);
+    const auto close_to = [](F32 a, F64 b) { return fabs(a - b) < 0.006; }; // they are sent as bytes
+    bool other_ways = maps;         // those are sent by another way, whose answer can't be seen here
     for (const auto& [id, i] : faces)
     {
         LLViewerObject* prim = BDObjects::get(id);
         const LLTextureEntry* te = prim->getTE(i);
-        if (!te || (texture.given && te->getID() != texture.asset) || (material.given && prim->getRenderMaterialID(i) != material.asset)) throw BDError("The region took it back. It may not allow this texture or material here. Look with object_parts.");
+        other_ways = other_ways || ((tints || fades) && prim->getRenderMaterialID(i).notNull());
+        const bool color_kept = te && (!tints || (close_to(te->getColor().mV[VRED], color[0] / 255.0) && close_to(te->getColor().mV[VGREEN], color[1] / 255.0) && close_to(te->getColor().mV[VBLUE], color[2] / 255.0)))
+            && (!fades || close_to(te->getAlpha(), 1.0 - transparency / 100.0)) && (!glows || close_to(te->getGlow(), glow)) && (!shines || (te->getFullbright() != 0) == args["full_bright"].asBoolean());
+        if (!te || !color_kept || (texture.given && te->getID() != texture.asset) || (material.given && prim->getRenderMaterialID(i) != material.asset)) throw BDError("The region took it back. It may not allow this texture or material here. Look with object_parts.");
     }
-    return LLSD().with("object", summary(root)).with("faces_changed", changed).with("said", "changed " + std::to_string(changed) + (changed == 1 ? " face of " : " faces of ") + quoted(objectName(root)));
+    LLSD a = LLSD().with("object", summary(root)).with("faces_changed", changed);
+    if (other_ways) a["unconfirmed"] = true;
+    return a.with("said", "changed " + std::to_string(changed) + (changed == 1 ? " face of " : " faces of ") + quoted(objectName(root)));
 }
 
 // ------------------------------------------------------------ rezzing, taking and linking
@@ -918,11 +925,11 @@ std::vector<BDCommand> BDCommands::building()
             { "position", "string", std::string("To this place in the region; a linked part, on its root; an attachment, on its point.") + THREE }, { "turn", "string", "\"left 90\", \"right 45\", \"around\", or \"x 15\" about its own axis." },
             { "rotation", "string", std::string("To these degrees about X, Y and Z.") + THREE }, { "size", "string", std::string("One part's size in meters.") + THREE }, { "scale", "number", "This many times as big: 2, 0.5." },
             { "next_to", "string", "Beside this other object: UUID or exact name." }, { "side", "string", "With next_to: right (the default), left, forward, back, up, down, north, south, east or west." }, { "gap", "number", "With next_to: meters between them (default 0)." } }, moveObject),
-        make("edit_object", CHANGE, "Changes an object's settings. What is left out stays. A temporary object is deleted by the region after about a minute. Programs can't set things for sale.", {
+        make("edit_object", CHANGE, "Changes an object's settings. What is left out stays. Programs can't set things for sale, nor make them temporary: the region would delete them.", {
             OBJECT, { "prims", "string", "One linked part, for its own name or description: link number, exact name or UUID." }, { "name", "string", "At most 63 characters." }, { "description", "string", "At most 127 bytes." },
             { "next_copy", "boolean", "The next owner may copy it." }, { "next_modify", "boolean", "The next owner may modify it." }, { "next_transfer", "boolean", "The next owner may give it away." },
             { "share_with_group", "boolean", "Its group's members may move, copy and modify it." }, { "anyone_copy", "boolean", "Anyone may take a copy." }, { "anyone_move", "boolean", "Anyone may move it." }, { "locked", "boolean", "It can't be moved, changed or deleted." },
-            { "group", "string", "One of the avatar's groups, by exact name or UUID, or \"none\"." }, { "physical", "boolean", "It falls and can be pushed." }, { "temporary", "boolean", "The region deletes it after about a minute." }, { "phantom", "boolean", "Avatars pass through it." } }, editObject),
+            { "group", "string", "One of the avatar's groups, by exact name or UUID, or \"none\"." }, { "physical", "boolean", "It falls and can be pushed." }, { "temporary", "boolean", "Only false: it stays." }, { "phantom", "boolean", "Avatars pass through it." } }, editObject),
         make("set_object_faces", CHANGE, "Changes how faces look: texture, PBR material, normal and specular maps, color, transparency, glow, full bright. What is left out stays, and so do repeats and offsets. Without full permissions, a texture or material is put into the object too.", {
             OBJECT, PRIMS, { "faces", "string", "Which faces, as scripts number them: \"0\", \"0,2-4\". Left out: all." }, { "texture", "string", "A texture's inventory path, item UUID or asset UUID, or \"blank\"." },
             { "material", "string", "A PBR material, given the same way, or \"none\" to take it off." }, { "normal_map", "string", "A texture, given the same way, or \"none\"." }, { "specular_map", "string", "A texture, given the same way, or \"none\"." },

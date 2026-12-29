@@ -2194,7 +2194,7 @@ void LLViewerParcelMgr::processParcelAccessListReply(LLMessageSystem *msg, void 
     msg->getU32Fast( _PREHASH_Data, _PREHASH_Flags, message_flags);
     msg->getS32Fast( _PREHASH_Data, _PREHASH_LocalID, parcel_id);
 
-    BDLand::onLists(msg); // Local change: programs on this computer
+    if (BDLand::onLists(msg)) return; // Local change: a program on this computer asked for it
 
     LLParcel* parcel = LLViewerParcelMgr::getInstance()->mCurrentParcel;
     if (!parcel) return;

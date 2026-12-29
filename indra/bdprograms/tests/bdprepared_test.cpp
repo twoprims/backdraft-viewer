@@ -46,6 +46,14 @@ std::string refusal(const std::function<void()>& what)
     catch (const BDError& e) { return e.what(); }
     return "";
 }
+/// The beginning of a JPEG 2000 codestream
+std::string picture(U32 width, U32 height, U32 left = 0, U32 top = 0)
+{
+    std::string bytes("\xff\x4f\xff\x51\x00\x2f\x00\x00", 8);
+    for (const U32 one : { width, height, left, top }) for (int shift = 24; shift >= 0; shift -= 8) bytes += static_cast<char>(one >> shift & 0xff);
+    return bytes;
+}
+LLSD binary(const std::string& bytes) { return LLSD(LLSD::Binary(bytes.begin(), bytes.end())); }
 std::string wrong(const std::string& json) { return refusal([&] { BDPrepared::read(json); }); }
 }
 
@@ -68,7 +76,7 @@ template<> template<> void prepared_test::test<1>()
     ensure_equals("told", files[0].told["note"].asString(), "scaled");
     ensure("nothing about our own files", !files[0].told.has("data"));
     ensure("material", files[1].uses.size() == 1 && files[1].uses[0].file == 0 && files[1].uses[0].stand_in == STAND);
-    ensure_equals("mesh", files[2].price_data, "2.price.llsd");
+    ensure("mesh", files[2].data == "2.llsd" && !files[2].told.has("price_data"));
     ensure_equals("refused", files[3].refused, "it couldn't be read");
 }
 
@@ -81,7 +89,6 @@ template<> template<> void prepared_test::test<2>()
         ensure(std::string("outside the folder: ") + path, !wrong(listed("{\"name\":\"a\",\"kind\":\"texture\",\"width\":8,\"height\":8,\"data\":\"" + std::string(path) + "\"}")).empty());
     ensure("kind", !wrong(listed("{\"name\":\"a\",\"kind\":\"script\",\"data\":\"0.bin\"}")).empty());
     ensure("texture without a size", !wrong(listed("{\"name\":\"a\",\"kind\":\"texture\",\"data\":\"0.bin\"}")).empty());
-    ensure("mesh without a price", !wrong(listed("{\"name\":\"a\",\"kind\":\"mesh\",\"data\":\"0.llsd\"}")).empty());
     const std::string material = "{\"name\":\"m\",\"kind\":\"material\",\"data\":\"0.gltf\",\"textures\":[{\"slot\":\"normal\",\"file\":";
     ensure("texture that comes later", !wrong(listed(material + "0,\"stand_in\":\"" + STAND + "\"}]}")).empty());
     ensure("no such texture", !wrong(listed(material + "-1,\"stand_in\":\"" + STAND + "\"}]}")).empty());
@@ -140,5 +147,31 @@ template<> template<> void prepared_test::test<7>()
     ensure_equals("detail", *BDPrepared::refusal(LLSD().with("error", LLSD().with("message", "Bad mesh").with("errors", llsd::array(LLSD().with("message", "no hull"))))), "Bad mesh (no hull)");
     ensure_equals("top", *BDPrepared::refusal(LLSD().with("state", "error").with("message", "No")), "No");
     ensure("only a state", BDPrepared::refusal(LLSD().with("state", "failure")).has_value());
+}
+
+template<> template<> void prepared_test::test<8>()
+{
+    set_test_name("a picture's own size");
+    ensure("size", BDPrepared::sizeOf(picture(2048, 1024) + "more") == std::make_pair(2048, 1024));
+    ensure("its place counts", BDPrepared::sizeOf(picture(520, 260, 8, 4)) == std::make_pair(512, 256));
+    ensure("too short", !BDPrepared::sizeOf(picture(512, 512).substr(0, 20)));
+    ensure("no size", !BDPrepared::sizeOf(picture(0, 512)) && !BDPrepared::sizeOf(picture(8, 8, 8, 0)) && !BDPrepared::sizeOf(picture(0xffffffff, 8)));
+    ensure("not one", !BDPrepared::sizeOf("\x89PNG" + std::string(40, 'x')));
+}
+
+template<> template<> void prepared_test::test<9>()
+{
+    set_test_name("a mesh is priced by what is sent");
+    const LLSD bare = LLSD().with("mesh_list", llsd::array(binary("m"))).with("texture_list", LLSD::emptyArray()).with("metric", "MUT_Unspecified");
+    ensure("without textures", llsd_equals(BDPrepared::toPrice(bare), bare));
+    LLSD whole = bare;
+    whole["texture_list"] = llsd::array(binary(picture(2048, 1024)), binary(picture(64, 32)));
+    whole["texture_info"] = llsd::array(LLSD().with("width", 8).with("height", 8)); // what it claims doesn't count
+    const LLSD asked = BDPrepared::toPrice(whole);
+    ensure("the mesh itself", llsd_equals(asked["mesh_list"], bare["mesh_list"]) && asked["metric"].asString() == "MUT_Unspecified");
+    ensure("no textures", asked["texture_list"].size() == 2 && asked["texture_list"][0].isBinary() && asked["texture_list"][0].asBinary().empty());
+    ensure("their sizes", asked["texture_info"].size() == 2 && asked["texture_info"][0]["width"].asInteger() == 2048 && asked["texture_info"][0]["height"].asInteger() == 1024 && asked["texture_info"][1]["width"].asInteger() == 64);
+    whole["texture_list"].append(binary("RIFF"));
+    ensure("not a picture", !refusal([&] { BDPrepared::toPrice(whole); }).empty());
 }
 }

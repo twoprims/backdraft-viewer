@@ -54,7 +54,7 @@ namespace BDLand
 
     // From the viewer's message handlers. True: a program had asked, so nobody else needs it.
     bool onParcel(LLMessageSystem* msg);
-    void onLists(LLMessageSystem* msg);
+    bool onLists(LLMessageSystem* msg);
     void onTraffic(S32 parcel, F32 traffic);
     bool onOwners(LLMessageSystem* msg);
     void onCovenant(const std::string& estate, const LLUUID& owner, const LLUUID& notecard, U32 changed);

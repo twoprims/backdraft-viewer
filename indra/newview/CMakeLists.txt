@@ -114,6 +114,7 @@ set(viewer_SOURCE_FILES
     bdcommands_status.cpp
     bdcommands_uploading.cpp
     bdcommands_wearing.cpp
+    bdfloaterask.cpp
     bdfloaterdelete.cpp
     bdfloaterprograms.cpp
     bdgroups.cpp
@@ -1008,6 +1009,7 @@ set(viewer_HEADER_FILES
     aoengine.h
     aoset.h
     bdcommands.h
+    bdfloaterask.h
     bdfloaterdelete.h
     bdfloaterprograms.h
     bdgroups.h

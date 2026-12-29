@@ -29,6 +29,7 @@
 #include "bdland.h"
 #include "bdobjects.h"
 #include "bdpeople.h"
+#include "bdquestions.h"
 #include "bdwait.h"
 
 #include "llagent.h"
@@ -99,7 +100,6 @@ LLSD idsOf(const LLAccessEntry::map& list)
 /// What the parcel itself says.
 LLSD describe(const LLParcel* p)
 {
-    const LLViewerRegion* region = gAgent.getRegion();
     const LLUUID owner = p->getOwnerID(), group = p->getGroupID();
     const auto has = [p](U32 flag) { return p->getParcelFlag(flag); };
     LLSD general = LLSD().with("name", p->getName()).with("description", p->getDesc()).with("local_id", p->getLocalID()).with("area", p->getArea());
@@ -121,6 +121,7 @@ LLSD describe(const LLParcel* p)
     if (has(PF_FOR_SALE)) general["for_sale"] = LLSD().with("price", p->getSalePrice()).with("with_objects", has(PF_SELL_PARCEL_OBJECTS));
 
     LLSD a = LLSD().with("general", general);
+    const LLViewerRegion* region = gAgent.getRegion(); // only now: the names above may have to be waited for
     if (region) a["region"] = LLSD().with("name", region->getName()).with("type", region->getLocalizedSimProductName()).with("rating", region->getSimAccessString())
         .with("land_resale", !region->getRegionFlag(REGION_FLAGS_BLOCK_LAND_RESELL)).with("parcel_changes", region->getRegionFlag(REGION_FLAGS_ALLOW_PARCEL_CHANGES)).with("damage", region->getAllowDamage());
     a["objects"] = LLSD().with("region_total", p->getSimWidePrimCount()).with("region_max", p->getSimWideMaxPrimCapacity()).with("parcel_max", ll_round(p->getMaxPrimCapacity() * p->getParcelPrimBonus()))
@@ -221,7 +222,7 @@ LLUUID uuidIn(const LLSD& args, const char* name)
     return LLUUID(id);
 }
 
-LLSD setLand(const LLSD& args)
+LLSD setLand(const LLSD& args, const BDContext& context)
 {
     mayShowPlace();
     if (args.size() == 0) throw BDError("Say what to change.");
@@ -261,6 +262,20 @@ LLSD setLand(const LLSD& args)
     }
     const LLUUID snapshot = args.has("snapshot") ? uuidIn(args, "snapshot") : LLUUID::null, texture = args.has("media_texture") ? uuidIn(args, "media_texture") : LLUUID::null;
     const LLUUID group = args.has("group") ? BDPeople::myGroup(args["group"].asString()) : LLUUID::null;
+
+    if (args["auto_return"].asInteger() > 0)
+    {
+        const auto before = BDLand::parcel();
+        const S32 minutes = args["auto_return"].asInteger(), old = before->getCleanOtherTime();
+        if (rightsOn(before.get()).returns() && (old == 0 || minutes < old))
+        {
+            const LLUUID region = before->getRegionID();
+            if (auto answer = BDCommands::askPerson(context, "set_land", "A program wants to have other people's objects on " + BDQuestions::quoted(before->getName()) + " returned after " + std::to_string(minutes) + (minutes == 1 ? " minute" : " minutes") + (old ? " instead of " + std::to_string(old) : "") + ".\n\nThat goes for the objects that are there now too (land impact " + std::to_string(before->getOtherPrimCount()) + "). They go back to their owners."))
+                return *answer;
+            const auto now = BDLand::parcel();
+            if (now->getLocalID() != before->getLocalID() || now->getRegionID() != region) throw BDError("The avatar has left that land. Nothing was changed.");
+        }
+    }
 
     const auto p = BDLand::parcel();
     const Rights r = rightsOn(p.get());
@@ -446,7 +461,7 @@ LLSD landList(const LLSD& args)
     return a;
 }
 
-LLSD returnObjects(const LLSD& args)
+LLSD returnObjects(const LLSD& args, const BDContext& context)
 {
     mayShowPlace();
     if (args.has("whose") == args.has("owner")) throw BDError("Give either `whose` or `owner`.");
@@ -477,13 +492,18 @@ LLSD returnObjects(const LLSD& args)
         count = o.count;
         may = owner == p->getOwnerID() ? r.own_objects : o.group && owner == p->getGroupID() ? r.group_objects : r.other_objects;
         const std::string name = BDObjects::personName(owner, o.group, false);
-        label = "the objects of " + (name.empty() ? owner.asString() : name);
+        label = "the objects of " + (name.empty() ? "someone" : name == "you" ? name : BDQuestions::quoted(name));
     }
     if (!may) throw BDError("The avatar may not return " + label + " here.");
     if (count == 0) return LLSD().with("said", "there are none of " + label + " here");
-    BDCommands::mustBeOn();
+    if (auto answer = BDCommands::askPerson(context, "return_land_objects", "A program wants to return " + label + " on " + BDQuestions::quoted(p->getName()) + ": land impact " + std::to_string(count) + ".\n\nThey go back to their owners. Objects that were deeded to a group and can't be transferred are DELETED instead, and that can't be undone."))
+        return *answer;
+    const auto counted = [type](const LLParcel* parcel) { return type == RT_OWNER ? parcel->getOwnerPrimCount() : type == RT_GROUP ? parcel->getGroupPrimCount() : parcel->getOtherPrimCount(); };
+    const auto again = BDLand::parcel(); // the person may have taken a while
     LLViewerRegion* region = gAgent.getRegion();
-    if (!region || region->getRegionID() != p->getRegionID()) throw BDError("The avatar has left that region. Nothing was returned.");
+    if (!region || region->getRegionID() != p->getRegionID() || again->getRegionID() != p->getRegionID() || again->getLocalID() != p->getLocalID()) throw BDError("The avatar has left that land. Nothing was returned.");
+    if (type != RT_LIST && counted(again.get()) > count) throw BDError("There are more of them now than the person was asked about. Nothing was returned. Try again.");
+    BDCommands::mustBeOn();
     LLMessageSystem* msg = gMessageSystem;
     msg->newMessageFast(_PREHASH_ParcelReturnObjects);
     msg->nextBlockFast(_PREHASH_AgentData);
@@ -497,7 +517,26 @@ LLSD returnObjects(const LLSD& args)
     msg->nextBlockFast(_PREHASH_OwnerIDs);
     msg->addUUIDFast(_PREHASH_OwnerID, owner);
     msg->sendReliable(region->getHost());
-    return LLSD().with("land_impact", count).with("said", "returned " + label);
+    LLSD a = LLSD().with("land_impact", count);
+    std::optional<S32> left;
+    try
+    {
+        llcoro::suspendUntilTimeout(3.f);
+        if (type != RT_LIST)
+        {
+            const auto after = BDLand::parcel();
+            if (after->getLocalID() == p->getLocalID() && after->getRegionID() == p->getRegionID()) left = counted(after.get());
+        }
+        else if (const auto owners = BDLand::owners(p->getLocalID()))
+        {
+            const auto it = std::find_if(owners->begin(), owners->end(), [&](const BDLand::Owner& one) { return one.id == owner; });
+            left = it == owners->end() ? 0 : it->count;
+        }
+    }
+    catch (const BDError&) {} // it was sent all the same
+    if (left) a["left"] = *left;
+    if (!left || *left > 0) return a.with("unconfirmed", true).with("said", "asked the region to return " + label + (left ? ", but some are still there" : ", but can't see whether it did"));
+    return a.with("said", "returned " + label);
 }
 
 LLSD stream()
@@ -539,7 +578,7 @@ LLSD playStream(const LLSD& args)
 
 std::vector<BDCommand> BDCommands::land()
 {
-    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))
+    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, auto run)
     {
         BDCommand c;
         c.name = name;
@@ -548,7 +587,9 @@ std::vector<BDCommand> BDCommands::land()
         c.params = std::move(params);
         c.changes = permission != BDPermission::Read;
         c.worldText = true;
-        c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
+        c.queued = c.name != "return_land_objects"; // others needn't wait for the person
+        if constexpr (std::is_invocable_v<decltype(run), const LLSD&, const BDContext&>) c.run = run;
+        else c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
         return c;
     };
     const BDPermission LOOK = BDPermission::Read, MANAGE = BDPermission::Land;
@@ -560,9 +601,9 @@ std::vector<BDCommand> BDCommands::land()
             { "build", "boolean", "Everyone may build (then the group too)." }, { "group_build", "boolean", "The group may build." }, { "object_entry", "boolean", "Everyone's objects may enter (then the group's too)." }, { "group_object_entry", "boolean", "The group's objects may enter." }, { "safe", "boolean", "No damage." }, { "fly", "boolean", "Flying." }, { "scripts", "boolean", "Everyone's scripts run (then the group's too)." }, { "group_scripts", "boolean", "The group's scripts run." }, { "no_push", "boolean", "No pushing." }, { "see_avatars", "boolean", "Those outside see and hear those here." },
             { "music_url", "string", "The music's address, or \"\"." }, { "sounds_local", "boolean", "Sounds stay inside the parcel." }, { "voice", "boolean", "Voice allowed." }, { "voice_local", "boolean", "Voice stays inside the parcel." }, { "avatar_sounds", "string", "Whose are heard: everyone, group or none." }, { "obscure_moap", "boolean", "Media on objects only plays for those inside." },
             { "media_url", "string", "The media's address, or \"\"." }, { "media_type", "string", "Such as text/html." }, { "media_description", "string", "At most 254 bytes." }, { "media_texture", "string", "The texture it replaces: UUID." }, { "media_width", "integer", "In pixels, 0 for automatic." }, { "media_height", "integer", "In pixels, 0 for automatic." }, { "media_auto_scale", "boolean", "Fit it to the face." }, { "media_loop", "boolean", "Play it again and again." },
-            { "everyone", "boolean", "Everyone may visit. Without that, only the allowed list and those group_access lets in." }, { "group_access", "boolean", "The land's group may always visit." }, { "payment_info", "boolean", "Visitors need payment info on file." }, { "age_verified", "boolean", "Visitors have to be adults." }, { "auto_return", "integer", "Minutes until others' objects go back, 0 for never." } }, setLand),
+            { "everyone", "boolean", "Everyone may visit. Without that, only the allowed list and those group_access lets in." }, { "group_access", "boolean", "The land's group may always visit." }, { "payment_info", "boolean", "Visitors need payment info on file." }, { "age_verified", "boolean", "Visitors have to be adults." }, { "auto_return", "integer", "Minutes until others' objects go back, 0 for never. For a shorter time, a box in Backdraft asks the person first: if the answer says waiting, call it again in the same way." } }, setLand),
         make("land_list", MANAGE, "Adds somebody to one of the parcel's lists, or takes them off. Adding to one takes them off its opposite.", { { "list", "string", "allowed, banned, allowed_experiences or blocked_experiences.", true }, { "add", "string", "Who: UUID or whole username. An experience: its UUID." }, { "remove", "string", "The same, to take off." }, { "hours", "number", "With add, for a person: for this long. Left out: for good." } }, landList),
-        make("return_land_objects", MANAGE, "Sends objects on the parcel back to their owners' inventories. It can't be taken back from here.", { { "whose", "string", "All of the owner's, the group's or others': owner, group or others." }, { "owner", "string", "Instead: one owner, by UUID or name, as `land` with owners lists them." } }, returnObjects),
+        make("return_land_objects", MANAGE, "Sends objects on the parcel back to their owners' inventories. What was deeded to a group and can't be transferred is deleted for good. A box in Backdraft asks the person first. If the answer says waiting, call it again in the same way. `left`: the land impact still there.", { { "whose", "string", "All of the owner's, the group's or others': owner, group or others." }, { "owner", "string", "Instead: one owner, by UUID or name, as `land` with owners lists them." } }, returnObjects),
         make("stream", LOOK, "The music of the land the avatar is on: whether there is any, whether it plays, and how loud.", {}, [](const LLSD&) { return stream(); }),
         make("play_stream", MANAGE, "Plays or stops the land's music on this computer, or sets its volume. Playing connects to the music's server, which sees this computer's address.", { { "action", "string", "play or stop." }, { "volume", "integer", "0 to 100. The viewer keeps it." } }, playStream),
     };

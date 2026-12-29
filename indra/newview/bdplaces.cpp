@@ -33,6 +33,7 @@
 #include "llparcel.h"
 #include "llqueryflags.h"
 #include "llregionhandle.h"
+#include "llworldmap.h"
 #include "llworldmapmessage.h"
 #include "message.h"
 
@@ -118,8 +119,9 @@ LLParcelData BDPlaces::info(const LLUUID& id)
 
 LLVector3d BDPlaces::region(const std::string& name)
 {
-    const auto found = std::make_shared<U64>(0); // the answer may come when nobody waits any more
-    LLWorldMapMessage::getInstance()->sendNamedRegionRequest(name, [found](U64 handle, const std::string&, const LLUUID&, bool) { *found = handle; }, "", false);
-    if (!bdWaitFor(12.f, [&] { return *found != 0; })) throw BDError("No region is called \"" + name + "\", or Second Life didn't answer.");
-    return from_region_handle(*found);
+    // By the map, and not with a callback: there is room for only one, and the person's own teleport may be waiting for it.
+    LLWorldMapMessage::getInstance()->sendNamedRegionRequest(name);
+    LLSimInfo* sim = nullptr;
+    if (!bdWaitFor(12.f, [&] { return (sim = LLWorldMap::getInstance()->simInfoFromName(name)) != nullptr; })) throw BDError("No region is called \"" + name + "\", or Second Life didn't answer.");
+    return sim->getGlobalOrigin();
 }

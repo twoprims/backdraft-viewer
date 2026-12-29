@@ -28,6 +28,7 @@
 
 #include "bdobjects.h"
 #include "bdpeople.h"
+#include "bdquestions.h"
 #include "bdrules.h"
 
 #include "llagent.h"
@@ -148,8 +149,9 @@ LLSD outfit(const LLSD& args)
         {
             a["name"] = p->name;
             a["description"] = p->description;
-            a["creator_id"] = p->permissions.getCreator();
-            const std::string creator = BDPeople::name(p->permissions.getCreator(), false);
+            const LLUUID maker = p->permissions.getCreator();
+            const std::string creator = BDPeople::name(maker, false);
+            if (maker == gAgent.getID() || RlvActions::canShowName(RlvActions::SNC_DEFAULT, maker)) a["creator_id"] = maker;
             if (!creator.empty()) a["creator"] = creator;
         }
         const LLViewerObject* object = gObjectList.findObject(id);
@@ -191,8 +193,10 @@ const LLRelationship* friendly(const Other& who)
     return buddy;
 }
 
-std::string message(const LLSD& args, const std::string& otherwise)
+/// What the program wrote itself goes to somebody, as with send_im.
+std::string message(const LLSD& args, const BDContext& context, const std::string& otherwise)
 {
+    if (args.has("message") && !context.allowed.count(BDPermission::SendChat)) throw BDError("This program may not send chat, so leave `message` out.");
     const std::string text = args.has("message") ? args["message"].asString() : otherwise;
     if (text.size() > 400) throw BDError("The message is too long: at most 400 bytes.");
     return text;
@@ -258,33 +262,33 @@ LLSD give(const LLSD& args)
     return LLSD().with("said", "offered the folder " + quoted(name) + " with " + std::to_string(items.size()) + " items" + sent);
 }
 
-LLSD offerTeleport(const LLSD& args)
+LLSD offerTeleport(const LLSD& args, const BDContext& context)
 {
     const Other to = other(args["to"]);
     if (!LLAvatarActions::canOfferTeleport(to.id)) throw BDError("The viewer can't offer them a teleport: RLV doesn't allow it, or they are a friend who is offline.");
     mayWriteTo(to);
     const LLViewerRegion* region = gAgent.getRegion();
     if (!region) throw BDError("The avatar isn't in a region now.");
-    const std::string text = message(args, RlvActions::canShowLocation() ? "Join me in " + region->getName() + "!" : "Join me!");
+    const std::string text = message(args, context, RlvActions::canShowLocation() ? "Join me in " + region->getName() + "!" : "Join me!");
     send_lures(LLSD().with("payload", LLSD().with("ids", llsd::array(to.id))), LLSD().with("message", text));
     return LLSD().with("said", "offered " + to.name + " a teleport here");
 }
 
-LLSD requestTeleport(const LLSD& args)
+LLSD requestTeleport(const LLSD& args, const BDContext& context)
 {
     const Other from = other(args["from"]);
     mayWriteTo(from);
     if (!LLAvatarActions::canRequestTeleport(from.id)) throw BDError("The viewer can't ask them for a teleport: they are a friend who is offline.");
-    send_improved_im(from.id, from.name, message(args, "May I come to you?"), IM_ONLINE, IM_TELEPORT_REQUEST);
+    send_improved_im(from.id, from.name, message(args, context, "May I come to you?"), IM_ONLINE, IM_TELEPORT_REQUEST);
     return LLSD().with("said", "asked " + from.name + " for a teleport. If they say yes, their offer comes as a prompt.");
 }
 
-LLSD offerFriendship(const LLSD& args)
+LLSD offerFriendship(const LLSD& args, const BDContext& context)
 {
     const Other who = other(args["who"]);
     if (LLAvatarTracker::instance().getBuddyInfo(who.id)) throw BDError(who.name + " is a friend already.");
     mayWriteTo(who);
-    send_improved_im(who.id, who.name, message(args, "Would you be my friend?"), IM_ONLINE, IM_FRIENDSHIP_OFFERED, gInventory.findCategoryUUIDForType(LLFolderType::FT_CALLINGCARD));
+    send_improved_im(who.id, who.name, message(args, context, "Would you be my friend?"), IM_ONLINE, IM_FRIENDSHIP_OFFERED, gInventory.findCategoryUUIDForType(LLFolderType::FT_CALLINGCARD));
     return LLSD().with("said", "offered " + who.name + " friendship. `friends` shows them once they accept.");
 }
 
@@ -294,12 +298,17 @@ LLSD endFriendship(const LLSD& args)
     friendly(who);
     LLAvatarTracker::instance().terminateBuddy(who.id);
     LLAvatarTracker::instance().notifyObservers();
-    return LLSD().with("said", who.name + " is no longer a friend");
+    return LLSD().with("unconfirmed", true).with("said", "asked Second Life to end the friendship with " + who.name);
 }
 
-LLSD friendRights(const LLSD& args)
+LLSD friendRights(const LLSD& args, const BDContext& context)
 {
     const Other who = other(args["who"]);
+    if (args["modify"].asBoolean() && !(friendly(who)->getRightsGrantedTo() & LLRelationship::GRANT_MODIFY_OBJECTS))
+    {
+        if (auto answer = BDCommands::askPerson(context, "friend_rights", "A program wants to let " + BDQuestions::quoted(who.name) + " edit your objects.\n\nThey could then change, delete or take ANY object you have anywhere in Second Life. Be VERY careful with this."))
+            return *answer;
+    }
     const S32 before = friendly(who)->getRightsGrantedTo();
     S32 rights = before;
     for (const auto& [name, right] : { std::pair<const char*, S32>{ "online", LLRelationship::GRANT_ONLINE_STATUS }, { "map", LLRelationship::GRANT_MAP_LOCATION }, { "modify", LLRelationship::GRANT_MODIFY_OBJECTS } })
@@ -368,7 +377,7 @@ LLSD unblock(const LLSD& args)
 
 std::vector<BDCommand> BDCommands::people()
 {
-    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))
+    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, auto run)
     {
         BDCommand c;
         c.name = name;
@@ -377,7 +386,8 @@ std::vector<BDCommand> BDCommands::people()
         c.params = std::move(params);
         c.changes = permission == BDPermission::Social;
         c.worldText = !c.changes;
-        c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
+        if constexpr (std::is_invocable_v<decltype(run), const LLSD&, const BDContext&>) c.run = run;
+        else c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
         return c;
     };
     const BDPermission READ = BDPermission::Read, SOCIAL = BDPermission::Social;
@@ -390,11 +400,11 @@ std::vector<BDCommand> BDCommands::people()
         make("blocked", READ, "The avatar's block list: people, objects, groups and names.", {}, [](const LLSD&) { return blocked(); }),
         make("give", SOCIAL, "Offers someone an item or a folder from the inventory. It can't be taken back once they accept.", {
             { "item", "string", "The item or folder: its path or UUID.", true }, { "to", "string", "Their UUID or whole username.", true }, { "allow_move", "boolean", "Allow a no-copy item, which leaves the inventory." } }, give),
-        make("offer_teleport", SOCIAL, "Offers someone a teleport to where the avatar is.", { { "to", "string", "Their UUID or whole username.", true }, { "message", "string", "A message with it." } }, offerTeleport),
-        make("request_teleport", SOCIAL, "Asks someone for a teleport to where they are.", { { "from", "string", "Their UUID or whole username.", true }, { "message", "string", "A message with it." } }, requestTeleport),
-        make("offer_friendship", SOCIAL, "Offers someone friendship.", { WHO, { "message", "string", "A message with it." } }, offerFriendship),
+        make("offer_teleport", SOCIAL, "Offers someone a teleport to where the avatar is.", { { "to", "string", "Their UUID or whole username.", true }, { "message", "string", "A message with it. Takes the permission to send chat." } }, offerTeleport),
+        make("request_teleport", SOCIAL, "Asks someone for a teleport to where they are.", { { "from", "string", "Their UUID or whole username.", true }, { "message", "string", "A message with it. Takes the permission to send chat." } }, requestTeleport),
+        make("offer_friendship", SOCIAL, "Offers someone friendship.", { WHO, { "message", "string", "A message with it. Takes the permission to send chat." } }, offerFriendship),
         make("end_friendship", SOCIAL, "Ends a friendship. They are told, and only a new offer brings it back.", { FRIEND }, endFriendship),
-        make("friend_rights", SOCIAL, "Changes what a friend may do. What isn't given stays as it is.", { FRIEND, { "online", "boolean", "May see when the avatar is online." }, { "map", "boolean", "May find the avatar on the map." }, { "modify", "boolean", "May edit, delete and take the avatar's objects. Only with the person's clear yes." } }, friendRights),
+        make("friend_rights", SOCIAL, "Changes what a friend may do. What isn't given stays as it is.", { FRIEND, { "online", "boolean", "May see when the avatar is online." }, { "map", "boolean", "May find the avatar on the map." }, { "modify", "boolean", "May edit, delete and take the avatar's objects. A box in Backdraft asks the person before this is given: if the answer says waiting, call it again in the same way." } }, friendRights),
         make("block", SOCIAL, "Blocks someone: their chat, IMs and offers don't show.", { WHO }, block),
         make("block_object", SOCIAL, "Blocks an object: its chat and dialogs don't show.", { { "object", "string", "Its UUID, or the exact name of one nearby.", true }, { "name", "string", "Its name for the block list, when it isn't nearby." } }, blockObject),
         make("unblock", SOCIAL, "Takes someone or something off the block list.", { { "who", "string", "Its UUID, or its name as `blocked` shows it.", true } }, unblock),

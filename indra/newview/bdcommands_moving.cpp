@@ -337,7 +337,7 @@ LLSD runGesture(const LLSD& args, const BDContext& context)
     return LLSD().with("said", "ran " + inQuotes(gestureName(id, gesture)));
 }
 
-LLSD setGesture(const LLSD& args)
+LLSD setGesture(const LLSD& args, const BDContext& context)
 {
     const LLUUID id = gInventory.getLinkedItemID(BDCommands::findInventory(args["gesture"].asString(), false));
     const LLViewerInventoryItem* item = gInventory.getItem(id);
@@ -351,14 +351,21 @@ LLSD setGesture(const LLSD& args)
         all.deactivateGesture(id);
         return LLSD().with("said", "switched " + inQuotes(name) + " off");
     }
-    if (!all.isGestureActive(id)) all.activateGesture(id);
+    const bool was_on = all.isGestureActive(id);
+    if (!was_on) all.activateGesture(id);
     const auto loaded = [&]
     {
         const auto it = all.getActiveGestures().find(id);
         return it == all.getActiveGestures().end() ? nullptr : it->second;
     };
     if (!bdWaitFor(15.f, [&] { return loaded() != nullptr; })) throw BDError(inQuotes(name) + " didn't load. Look at `gestures`.");
-    return LLSD().with("trigger", loaded()->getTrigger()).with("said", "switched " + inQuotes(name) + " on");
+    const LLMultiGesture* gesture = loaded();
+    if (!was_on && !context.allowed.count(BDPermission::SendChat) && (!gesture->mReplaceText.empty() || std::any_of(gesture->mSteps.begin(), gesture->mSteps.end(), [](LLGestureStep* step) { return step->getType() == STEP_CHAT; })))
+    {
+        all.deactivateGesture(id);
+        throw BDError("That gesture says something in chat, and this program may not send chat, so it stays off.");
+    }
+    return LLSD().with("trigger", gesture->getTrigger()).with("said", "switched " + inQuotes(name) + " on");
 }
 
 LLUUID animation(const std::string& wanted)
@@ -423,7 +430,7 @@ std::vector<BDCommand> BDCommands::moving()
         make("face", "Turns the avatar, or says which way it faces.", { { "direction", "string", "n, ne, e and so on, degrees (90 is east), left, right, around, or somebody nearby (UUID or username). Without it: only says." } }, plain(face)),
         walking, gesture_list,
         make("run_gesture", "Runs an active gesture: its animations and sounds play for everybody near. One that says something needs the permission to send chat too.", { { "gesture", "string", "Its exact name, or the word that runs it (\"/wave\").", true } }, runGesture),
-        make("set_gesture", "Switches a gesture in the inventory on or off. Second Life remembers.", { { "gesture", "string", "Its path or UUID.", true }, { "on", "boolean", "On (true) or off (false).", true } }, plain(setGesture)),
+        make("set_gesture", "Switches a gesture in the inventory on or off. Second Life remembers.", { { "gesture", "string", "Its path or UUID.", true }, { "on", "boolean", "On (true) or off (false).", true } }, setGesture),
         make("play_animation", "Plays an animation on the avatar, for everybody near. An animation overrider it wears may win over it.", { ANIMATION }, [](const LLSD& args, const BDContext&) { return animate(args, true); }),
         make("stop_animation", "Stops an animation.", { ANIMATION }, [](const LLSD& args, const BDContext&) { return animate(args, false); }),
     };

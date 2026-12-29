@@ -632,6 +632,7 @@ void BDCommands::mustBeOn()
 
 void BDCommands::stopChanges()
 {
+    stopAsking();
     if (sDeletes) sDeletes->stop();
     sDeletes.reset();
 }

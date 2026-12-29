@@ -243,6 +243,7 @@
 #include "quickprefs.h"
 #include "vjfloaterlocalmesh.h" // local mesh
 #include "fsfloaterwhitelisthelper.h" // fs whitelist helper
+#include "bdfloaterask.h" // Local change: programs on this computer
 #include "bdfloaterdelete.h"          // Local change: programs on this computer
 #include "bdfloaterprograms.h"        // Local change: programs on this computer
 #include "omnifilter.h"               // Omnifilter support
@@ -677,6 +678,7 @@ void LLViewerFloaterReg::registerFloaters()
     LLFloaterReg::add("lgg_beamshape", "floater_beamshape.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<lggBeamMapFloater>);
     LLFloaterReg::add("media_lists", "floater_media_lists.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FloaterMediaLists>);
     LLFloaterReg::add("money_tracker", "floater_fs_money_tracker.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSMoneyTracker>);
+    LLFloaterReg::add("bd_ask", "floater_bd_ask.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<BDFloaterAsk>); // Local change: programs on this computer
     LLFloaterReg::add("bd_delete", "floater_bd_delete.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<BDFloaterDelete>); // Local change: programs on this computer
     LLFloaterReg::add("bd_programs", "floater_bd_programs.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<BDFloaterPrograms>); // Local change: programs on this computer
     LLFloaterReg::add("omnifilter", "floater_omnifilter.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<Omnifilter>);        // <FS:Zi> Omnifilter support

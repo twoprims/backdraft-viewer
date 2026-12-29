@@ -78,7 +78,6 @@ std::vector<BDPrepared::File> BDPrepared::read(const std::string& text)
         {
             if (!KINDS.count(f.kind)) throw BDError("upload.json gives no kind that Backdraft uploads for " + of + ".");
             f.data = plain(one["data"], of);
-            if (f.kind == "mesh") f.price_data = plain(one["price_data"], of);
             if (f.kind == "texture" && (f.width < 1 || f.height < 1 || f.width > 8192 || f.height > 8192)) throw BDError("upload.json doesn't say how large " + of + " is.");
             if (f.kind == "material")
             {
@@ -94,6 +93,40 @@ std::vector<BDPrepared::File> BDPrepared::read(const std::string& text)
         files.push_back(std::move(f));
     }
     return files;
+}
+
+std::optional<std::pair<S32, S32>> BDPrepared::sizeOf(const std::string& bytes)
+{
+    // The size comes first of all in a codestream: the marker, 2 bytes of length, 2 of what it needs, then 4 bytes for each number
+    if (!looksLike("texture", bytes) || bytes.size() < 24) return std::nullopt;
+    const auto number = [&](size_t at)
+    {
+        S64 n = 0;
+        for (size_t i = 0; i < 4; ++i) n = n << 8 | static_cast<unsigned char>(bytes[at + i]);
+        return n;
+    };
+    const S64 width = number(8) - number(16), height = number(12) - number(20);
+    if (width < 1 || height < 1 || width > S32_MAX || height > S32_MAX) return std::nullopt;
+    return std::make_pair(static_cast<S32>(width), static_cast<S32>(height));
+}
+
+LLSD BDPrepared::toPrice(const LLSD& whole)
+{
+    LLSD asked = whole;
+    asked.erase("texture_info");
+    if (whole["texture_list"].size() == 0) return asked;
+    LLSD empty = LLSD::emptyArray(), sizes = LLSD::emptyArray();
+    for (const LLSD& texture : llsd::inArray(whole["texture_list"]))
+    {
+        const LLSD::Binary& bytes = texture.asBinary();
+        const auto size = sizeOf(std::string(bytes.begin(), bytes.begin() + std::min<size_t>(bytes.size(), 64)));
+        if (!size) throw BDError("One of its textures isn't as Second Life takes it.");
+        empty.append(LLSD(LLSD::Binary()));
+        sizes.append(LLSD().with("width", size->first).with("height", size->second));
+    }
+    asked["texture_list"] = empty;
+    asked["texture_info"] = sizes;
+    return asked;
 }
 
 bool BDPrepared::looksLike(const std::string& kind, const std::string& bytes)

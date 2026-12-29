@@ -196,8 +196,14 @@ BDGroups::Notice BDGroups::notice(const LLUUID& id)
 
 bool BDGroups::onNotice(const LLUUID& group, const LLUUID& from, const std::string& from_name, const std::string& subject, const std::string& text, const std::string& item, LLOfferInfo* offer)
 {
-    // The answer doesn't name the notice, so this goes by the group and the subject
-    if (!sWanted || sNoticeHere || sWanted->listed.group != group || sWanted->listed.subject != subject) return false;
+    // The answer doesn't name the notice, so this goes by the group, the subject and who sent it
+    const auto plain = [](std::string name)
+    {
+        name = LLCacheName::buildUsername(name);
+        LLStringUtil::toLower(name);
+        return name;
+    };
+    if (!sWanted || sNoticeHere || sWanted->listed.group != group || sWanted->listed.subject != subject || plain(sWanted->listed.from) != plain(from_name)) return false;
     sWanted->from = from;
     sWanted->text = text;
     sWanted->item = item;

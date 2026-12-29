@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ can_minimize="false"
+ can_resize="false"
+ height="236"
+ layout="topleft"
+ name="bd_ask"
+ positioning="centered"
+ save_rect="false"
+ save_visibility="false"
+ title="Let a program do this?"
+ width="460">
+    <text
+     follows="all"
+     height="158"
+     layout="topleft"
+     left="12"
+     name="question"
+     top="28"
+     width="436"
+     word_wrap="true"/>
+    <button
+     follows="right|bottom"
+     height="24"
+     label="Yes"
+     layout="topleft"
+     left="228"
+     name="yes_btn"
+     top="200"
+     width="105"/>
+    <button
+     follows="right|bottom"
+     height="24"
+     label="No"
+     layout="topleft"
+     left_pad="10"
+     name="no_btn"
+     width="105"/>
+</floater>

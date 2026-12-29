@@ -33,9 +33,12 @@
 #include "llappcorehttp.h"
 #include "llappviewer.h"
 #include "llcorehttputil.h"
+#include "llcoros.h"
+#include "lleventcoro.h"
 #include "llfile.h"
 #include "llgltfmaterial.h"
 #include "llinventorymodel.h"
+#include "llmd5.h"
 #include "llpermissions.h"
 #include "llsdserialize.h"
 #include "llviewerassetupload.h"
@@ -52,10 +55,13 @@ F64 now() { return LLTimer::getTotalSeconds(); }
 struct Entry
 {
     BDPrepared::File file;
+    std::string digest;     // of the bytes in the folder: what was priced is what is sent
     std::optional<S32> price;
     std::string error;
     bool unsure = false;    // it may be there in spite of the error
     LLUUID item, asset;
+    /// Sending it again would make a second one. A material's item is there before what is in it, and is used again.
+    bool done() const { return asset.notNull() || (item.notNull() && file.kind != "material"); }
 };
 
 /// One prepared folder. It is kept until the viewer closes, so that calling again goes on and sends nothing twice.
@@ -78,9 +84,27 @@ std::string bytesOf(const std::string& folder, const std::string& name)
     return bytes;
 }
 
-LLSD llsdOf(const std::string& folder, const std::string& name)
+std::string digestOf(const std::string& bytes)
 {
-    const std::string bytes = bytesOf(folder, name);
+    LLMD5 md5;
+    md5.update(bytes);
+    md5.finalize();
+    char hex[33];
+    md5.hex_digest(hex);
+    return hex;
+}
+
+/// The same bytes as when it was looked at first.
+std::string bytesOf(const std::string& folder, const Entry& e)
+{
+    const std::string bytes = bytesOf(folder, e.file.data);
+    if (digestOf(bytes) != e.digest) throw BDError(e.file.data + " has changed since. Have the files made ready again.");
+    return bytes;
+}
+
+LLSD meshOf(const std::string& folder, const Entry& e)
+{
+    const std::string bytes = bytesOf(folder, e), &name = e.file.data;
     std::istringstream in(bytes);
     LLSD all;
     if (LLSDSerialize::fromXML(all, in) == LLSDParser::PARSE_FAILURE || !all.isMap() || !all["mesh_list"].isArray() || all["mesh_list"].size() == 0) throw BDError(name + " doesn't hold a mesh.");
@@ -151,7 +175,7 @@ LLSD request(const Entry& e, const Settings& s)
 LLSD offer(Http& http, const std::string& folder, const Entry& e, const Settings& s)
 {
     LLSD body = request(e, s);
-    if (e.file.kind == "mesh") body["asset_resources"] = llsdOf(folder, e.file.price_data);
+    if (e.file.kind == "mesh") body["asset_resources"] = BDPrepared::toPrice(meshOf(folder, e));
     const std::string url = capability("NewFileAgentInventory");
     const LLSD answer = http.post(url, body);
     if (answer["uploader"].asString().empty()) throw BDError("Second Life gave no place to send it to.");
@@ -179,7 +203,7 @@ void sendMaterial(const std::string& folder, Job& job, Entry& e, const Settings&
         if (texture.asset.isNull()) throw BDError("Its texture " + texture.file.name + " isn't uploaded.");
         textures[use.stand_in] = texture.asset;
     }
-    const std::string text = BDPrepared::withTextures(bytesOf(folder, e.file.data), textures);
+    const std::string text = BDPrepared::withTextures(bytesOf(folder, e), textures);
     LLGLTFMaterial material;
     std::string warnings, errors;
     if (text.size() > LLGLTFMaterial::MAX_ASSET_LENGTH || !material.fromJSON(text, warnings, errors)) throw BDError("Its material can't be read.");
@@ -188,7 +212,7 @@ void sendMaterial(const std::string& folder, Job& job, Entry& e, const Settings&
     capability("UpdateMaterialAgentInventory");
     BDCommands::mustBeOn();
     e.unsure = true;
-    e.item = BDCommands::newItem(folderFor(e, s), e.file.name, s.description, LLAssetType::AT_MATERIAL, LLInventoryType::IT_MATERIAL, s.next_owner);
+    if (e.item.isNull()) e.item = BDCommands::newItem(folderFor(e, s), e.file.name, s.description, LLAssetType::AT_MATERIAL, LLInventoryType::IT_MATERIAL, s.next_owner);
     try { e.asset = BDCommands::saveItem("UpdateMaterialAgentInventory", e.item, LLAssetType::AT_MATERIAL, asset.str())["asset"].asUUID(); }
     catch (const BDError& no) { throw BDError(std::string(no.what()) + " An empty material is left in the folder."); }
 }
@@ -198,9 +222,10 @@ void send(Http& http, const std::string& folder, Job& job, Entry& e, const Setti
 {
     if (e.file.kind == "material") return sendMaterial(folder, job, e, s);
     const bool mesh = e.file.kind == "mesh";
-    const std::string bytes = mesh ? "" : bytesOf(folder, e.file.data);
+    if (!mesh && priceOf(http, folder, e, s) != 0) throw BDError("It isn't free any more, so it wasn't uploaded.");
+    const std::string bytes = mesh ? "" : bytesOf(folder, e);
     if (!mesh && !BDPrepared::looksLike(e.file.kind, bytes)) throw BDError("What was prepared isn't a " + e.file.kind + " as Second Life takes it.");
-    const LLSD whole = mesh ? llsdOf(folder, e.file.data) : LLSD();
+    const LLSD whole = mesh ? meshOf(folder, e) : LLSD();
     const LLSD offered = offer(http, folder, e, s);
     if (auto no = BDPrepared::mayNotSend(offered, mesh)) throw BDError(*no);
     BDCommands::mustBeOn();
@@ -242,18 +267,45 @@ U32 nextOwner(const std::string& text)
 std::shared_ptr<Job> jobFor(const std::string& folder)
 {
     // A path to another computer would send it the person's Windows name and password.
-    const bool full = folder.size() > 3 && (LL_WINDOWS ? folder[1] == ':' && (folder[2] == '/' || folder[2] == '\\') : folder[0] == '/' && folder[1] != '/');
+#if LL_WINDOWS
+    const bool full = folder.size() > 3 && folder[1] == ':' && (folder[2] == '/' || folder[2] == '\\');
+#else
+    const bool full = folder.size() > 3 && folder[0] == '/' && folder[1] != '/';
+#endif
     if (!full || !LLFile::isdir(folder)) throw BDError("`prepared` has to be the full path of a folder on this computer.");
-    std::shared_ptr<Job>& job = sJobs[gAgent.getID().asString() + folder];
+    // What is in the files counts, not only their names: other files in the same folder are another job.
+    const std::string list = bytesOf(folder, "upload.json");
+    std::vector<BDPrepared::File> files = BDPrepared::read(list);
+    std::vector<std::string> digests;
+    std::string all = digestOf(list);
+    size_t read = 0;
+    for (BDPrepared::File& file : files)
+    {
+        digests.emplace_back();
+        if (!file.refused.empty()) continue;
+        const std::string bytes = bytesOf(folder, file.data);
+        all += digests.back() = digestOf(bytes);
+        if (file.kind == "texture")
+        {
+            const auto size = BDPrepared::sizeOf(bytes); // the price goes by it
+            if (!size) file.refused = "what was prepared isn't a texture as Second Life takes it";
+            else if (size->first != file.width || size->second != file.height) file.refused = "upload.json gives another size than the texture has";
+        }
+        if ((read += bytes.size()) > 16 * 1024 * 1024) // so that the viewer doesn't stand still
+        {
+            read = 0;
+            llcoro::suspendUntilTimeout(0.01f);
+        }
+    }
+    std::shared_ptr<Job>& job = sJobs[gAgent.getID().asString() + folder + digestOf(all)];
     if (!job)
     {
-        std::vector<BDPrepared::File> files;
-        try { files = BDPrepared::read(bytesOf(folder, "upload.json")); }
-        catch (const BDError&) { sJobs.erase(gAgent.getID().asString() + folder); throw; }
         job = std::make_shared<Job>();
-        for (BDPrepared::File& file : files)
+        for (size_t i = 0; i < files.size(); ++i)
         {
+            BDPrepared::File& file = files[i];
             Entry e;
+            e.digest = digests[i];
             if (file.refused.empty())
             {
                 LLInventoryObject::correctInventoryName(file.name);
@@ -264,6 +316,13 @@ std::shared_ptr<Job> jobFor(const std::string& folder)
         }
     }
     return job;
+}
+
+bool isOn()
+{
+    try { BDCommands::mustBeOn(); }
+    catch (const BDError&) { return false; }
+    return true;
 }
 
 LLSD upload(const LLSD& args)
@@ -290,11 +349,12 @@ LLSD upload(const LLSD& args)
     auto late = [&] { return more = more || now() - start > ANSWER_WITHIN; };
     for (Entry& e : job->entries)
     {
-        if (retry && !e.error.empty() && e.asset.isNull()) { e.error.clear(); e.unsure = false; }
+        if (retry && !e.error.empty() && !e.done()) { e.error.clear(); e.unsure = false; }
         if (!e.file.refused.empty() || !e.error.empty() || e.price || late()) continue;
         BDCommands::mustBeOn();
         try { e.price = priceOf(http, folder, e, s); }
         catch (const BDError& no) { e.error = no.what(); }
+        if (!isOn()) e.error.clear(); // it was stopped, and that says nothing about the file
     }
     S32 total = 0;
     bool known = true;
@@ -310,11 +370,13 @@ LLSD upload(const LLSD& args)
         const bool priced = !more;
         for (Entry& e : job->entries)
         {
-            if (!priced || !e.file.refused.empty() || !e.error.empty() || e.asset.notNull() || late()) continue;
+            if (!priced || !e.file.refused.empty() || !e.error.empty() || e.done() || late()) continue;
             BDCommands::mustBeOn();
             try { send(http, folder, *job, e, s); }
             catch (const BDError& no) { e.error = no.what(); }
+            if (!isOn() && !e.unsure) e.error.clear();
         }
+        BDCommands::mustBeOn();
     }
 
     LLSD files = LLSD::emptyArray();

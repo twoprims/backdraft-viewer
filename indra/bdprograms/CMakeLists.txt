@@ -16,6 +16,7 @@ set(bdprograms_SOURCE_FILES
     bdhttpserver.cpp
     bdprompts.cpp
     bdprotocol.cpp
+    bdquestions.cpp
     bdqueue.cpp
     bdrules.cpp
     bdprepared.cpp
@@ -31,6 +32,7 @@ set(bdprograms_HEADER_FILES
     bdhttpserver.h
     bdprompts.h
     bdprotocol.h
+    bdquestions.h
     bdqueue.h
     bdrules.h
     bdprepared.h
@@ -56,6 +58,7 @@ if (BD_TESTS)
       tests/bdhttpserver_test.cpp
       tests/bdprompts_test.cpp
       tests/bdprotocol_test.cpp
+      tests/bdquestions_test.cpp
       tests/bdqueue_test.cpp
       tests/bdrules_test.cpp
       tests/bdprepared_test.cpp

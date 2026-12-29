@@ -28,6 +28,7 @@
 
 #include "bdgroups.h"
 #include "bdpeople.h"
+#include "bdquestions.h"
 #include "bdrules.h"
 #include "bdwait.h"
 
@@ -179,7 +180,7 @@ void describeNotice(LLSD& a, const BDGroups::Listed& n)
 {
     a["id"] = n.id;
     a["subject"] = n.subject;
-    a["from_name"] = n.from;
+    if (RlvActions::canShowName(RlvActions::SNC_DEFAULT)) a["from_name"] = n.from;
     a["sent"] = timeText(n.time);
     if (n.attachment) a["attachment_type"] = LLAssetType::lookupHumanReadable(static_cast<LLAssetType::EType>(n.type));
 }
@@ -213,7 +214,7 @@ LLSD readNotice(const LLSD& args)
     describeNotice(a, n.listed);
     a["group"] = n.listed.group;
     a["text"] = n.text;
-    if (n.from.notNull()) a["from_id"] = n.from;
+    if (n.from.notNull() && (n.from == gAgent.getID() || RlvActions::canShowName(RlvActions::SNC_DEFAULT, n.from))) a["from_id"] = n.from;
     if (n.listed.attachment) a["attachment"] = n.item;
     return a;
 }
@@ -298,7 +299,7 @@ LLSD groupSettings(const LLSD& args)
     if (!args.has("notices") && !args.has("in_profile")) throw BDError("Say what to change: `notices` or `in_profile`.");
     const bool notices = args.has("notices") ? args["notices"].asBoolean() : g.mAcceptNotices, in_profile = args.has("in_profile") ? args["in_profile"].asBoolean() : g.mListInProfile;
     if (!gAgent.setUserGroupFlags(id, notices, in_profile)) throw BDError("The viewer couldn't change it.");
-    return LLSD().with("group", id).with("notices", notices).with("in_profile", in_profile).with("said", "changed the settings for " + g.mName);
+    return LLSD().with("group", id).with("notices", notices).with("in_profile", in_profile).with("unconfirmed", true).with("said", "asked Second Life to change the settings for " + g.mName);
 }
 
 LLSD setGroupTag(const LLSD& args)
@@ -406,11 +407,12 @@ LLSD setCharter(const LLSD& args)
     BDCommands::mustBeOn();
     const std::string name = mine(id).mName;
     need(id, GP_GROUP_CHANGE_IDENTITY, "changing the charter");
+    const std::string before = g->mCharter;
     g->mCharter = charter;
     LLGroupMgr::getInstance()->sendUpdateGroupInfo(id);
     llcoro::suspendUntilTimeout(1.5f);
     if (BDGroups::fetch(id, GC_PROPERTIES)->mCharter != charter) throw BDError("Second Life still shows another charter. Look at `group_info` in a moment.");
-    return LLSD().with("said", "changed the charter of " + name);
+    return LLSD().with("before", before).with("said", "changed the charter of " + name);
 }
 
 LLGroupMgrGroupData* rolesToChange(const LLUUID& id)
@@ -461,7 +463,7 @@ LLSD saveRole(const LLSD& args)
     return LLSD().with("role", role).with("name", data.mRoleName).with("said", (is_new ? "made the role " : "changed the role ") + inQuotes(data.mRoleName));
 }
 
-LLSD deleteRole(const LLSD& args)
+LLSD deleteRole(const LLSD& args, const BDContext& context)
 {
     const LLUUID id = myGroup(args);
     LLGroupMgrGroupData* g = rolesToChange(id);
@@ -470,18 +472,23 @@ LLSD deleteRole(const LLSD& args)
     if (role.isNull() || role == g->mOwnerRole) throw BDError("Everyone and Owners can't be deleted.");
     LLRoleData data;
     g->getRoleData(role, data);
+    if (auto answer = BDCommands::askPerson(context, "delete_role", "A program wants to delete the role " + BDQuestions::quoted(data.mRoleName) + " of the group " + BDQuestions::quoted(mine(id).mName) + ".\n\nWho has that role loses what it lets them do. It can't be brought back."))
+        return *answer;
+    g = rolesToChange(id); // the person may have taken a while
+    need(id, GP_ROLE_DELETE, "deleting roles");
+    if (role == g->mOwnerRole || !g->getRoleData(role, data)) throw BDError("The role is gone already.");
     g->deleteRole(role);
     LLGroupMgr::getInstance()->sendGroupRoleChanges(id);
     llcoro::suspendUntilTimeout(1.5f);
     g = BDGroups::fetch(id, GC_ROLE_DATA);
     if (g->mRoles.find(role) != g->mRoles.end()) throw BDError("Second Life still shows the role. Look at `group_roles` in a moment.");
-    return LLSD().with("said", "deleted the role " + inQuotes(data.mRoleName));
+    return LLSD().with("before", LLSD().with("name", data.mRoleName).with("title", data.mRoleTitle).with("description", data.mRoleDescription)).with("said", "deleted the role " + inQuotes(data.mRoleName));
 }
 }
 
 std::vector<BDCommand> BDCommands::groups()
 {
-    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))
+    auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, auto run)
     {
         BDCommand c;
         c.name = name;
@@ -489,8 +496,10 @@ std::vector<BDCommand> BDCommands::groups()
         c.description = description;
         c.params = std::move(params);
         c.changes = permission == BDPermission::Social || permission == BDPermission::Prompts;
-        c.worldText = !c.changes;
-        c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
+        c.worldText = true; // a charter's or role's old text may be somebody else's
+        c.queued = c.name != "delete_role"; // others needn't wait for the person
+        if constexpr (std::is_invocable_v<decltype(run), const LLSD&, const BDContext&>) c.run = run;
+        else c.run = [run](const LLSD& args, const BDContext&) { return run(args); };
         return c;
     };
     const BDPermission READ = BDPermission::Read, CHAT = BDPermission::ReadChat, SOCIAL = BDPermission::Social;
@@ -514,6 +523,6 @@ std::vector<BDCommand> BDCommands::groups()
         make("set_charter", SOCIAL, "Changes a group's charter, which everybody can read.", { GROUP, { "charter", "string", "The new text, at most 1023 bytes.", true } }, setCharter),
         make("save_role", SOCIAL, "Makes a role in a group, or changes one's name, title or description. Its abilities stay as they are; a new one has none.", {
             GROUP, { "role", "string", "The role to change, by name or UUID (\"Everyone\" too). Without it, a new one." }, { "name", "string", "At most 20 bytes." }, { "title", "string", "What its members wear, at most 20 bytes." }, { "description", "string", "At most 254 bytes." } }, saveRole),
-        make("delete_role", SOCIAL, "Deletes a role in a group. Its members stay in the group.", { GROUP, { "role", "string", "By name or UUID.", true } }, deleteRole),
+        make("delete_role", SOCIAL, "Deletes a role in a group. Its members stay in the group. A box in Backdraft asks the person first. If the answer says waiting, call it again in the same way.", { GROUP, { "role", "string", "By name or UUID.", true } }, deleteRole),
     };
 }

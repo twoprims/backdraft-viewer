@@ -236,7 +236,8 @@ LLSD touchHud(const LLSD& args)
         }
         // What scripts read is by the plain texture's place, whatever is drawn over it
         BDRules::Laid laid;
-        if (te->getTexGen() == LLTextureEntry::TEX_GEN_DEFAULT)
+        const bool by_size = te->getTexGen() != LLTextureEntry::TEX_GEN_DEFAULT;
+        if (!by_size)
         {
             F32 a = 0, b = 0;
             te->getScale(&a, &b);
@@ -245,7 +246,8 @@ LLSD touchHud(const LLSD& args)
             laid.offset_s = a; laid.offset_t = b;
             laid.angle = te->getRotation();
         }
-        const auto uv = BDRules::toPicture(laid, at.first, at.second);
+        auto uv = BDRules::toPicture(laid, at.first, at.second);
+        if (by_size) uv = { -1.0, -1.0 }; // it can't be told here, and that is how scripts see that: TOUCH_INVALID_TEXCOORD
         pick.mObjectFace = face;
         pick.mSTCoords.set(static_cast<F32>(at.first), static_cast<F32>(at.second));
         pick.mUVCoords.set(static_cast<F32>(uv.first), static_cast<F32>(uv.second));

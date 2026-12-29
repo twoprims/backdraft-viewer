@@ -43,7 +43,7 @@ namespace BDPrepared
     struct File
     {
         std::string name, kind;                 // texture, sound, animation, mesh or material
-        std::string data, price_data;           // names of files in the folder
+        std::string data;                       // the name of a file in the folder
         std::string refused;                    // why it can't be uploaded
         S32 width = 0, height = 0;
         std::vector<Use> uses;
@@ -53,6 +53,12 @@ namespace BDPrepared
     constexpr S32 MOST = 500;
 
     std::vector<File> read(const std::string& json);
+
+    /// How large a JPEG 2000 picture says it is itself.
+    std::optional<std::pair<S32, S32>> sizeOf(const std::string& bytes);
+
+    /// What to ask a mesh's price with, made from what will be sent: all of it, with the textures' sizes instead of the textures.
+    LLSD toPrice(const LLSD& whole);
 
     /// Whether the bytes begin as that kind has to.
     bool looksLike(const std::string& kind, const std::string& bytes);
