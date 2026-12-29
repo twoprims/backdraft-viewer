@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<panel
+ follows="all"
+ height="480"
+ label="Programs"
+ layout="topleft"
+ left="1"
+ name="bd_programs_panel"
+ top="1"
+ width="517">
+    <panel.string name="offline">Log in first: this is set for each avatar.</panel.string>
+    <panel.string name="off">Off.</panel.string>
+    <panel.string name="no_token">Make a token first.</panel.string>
+    <panel.string name="no_port">Ports 47274 to 47283 are all taken by other programs.</panel.string>
+    <panel.string name="on">On, at [ADDRESS]</panel.string>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Let programs on this computer use Backdraft as this avatar"
+     layout="topleft"
+     left="10"
+     name="programs_enabled"
+     top="12"
+     width="480"/>
+    <text
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="30"
+     name="state_text"
+     top="34"
+     width="470"/>
+    <button
+     follows="left|top"
+     height="22"
+     label="Make a new token"
+     layout="topleft"
+     left="10"
+     name="new_token_btn"
+     tool_tip="A program needs the token to be let in. The old one stops working."
+     top="62"
+     width="150"/>
+    <button
+     follows="left|top"
+     height="22"
+     label="Program activity"
+     layout="topleft"
+     left_pad="10"
+     name="activity_btn"
+     width="150"/>
+    <line_editor
+     follows="left|top"
+     height="20"
+     layout="topleft"
+     left="10"
+     name="token"
+     max_length_bytes="100"
+     top="94"
+     visible="false"
+     width="400"/>
+    <button
+     follows="left|top"
+     height="22"
+     label="Copy"
+     layout="topleft"
+     left_pad="8"
+     name="copy_token_btn"
+     top_delta="-1"
+     visible="false"
+     width="80"/>
+    <text
+     follows="left|top"
+     height="30"
+     layout="topleft"
+     left="10"
+     name="token_text"
+     top="120"
+     visible="false"
+     width="490"
+     word_wrap="true">
+        Copy it now: it isn&apos;t shown again. Whoever has it can use Backdraft as you while you are logged in, so don&apos;t share it.
+    </text>
+    <text
+     follows="left|top"
+     height="44"
+     layout="topleft"
+     left="10"
+     name="never_text"
+     top="156"
+     width="490"
+     word_wrap="true">
+        No program can pay, buy, or let a script take your L$. But a script that you already gave that permission can pay out when it is touched or its menu is answered.
+    </text>
+    <text
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="10"
+     name="allow_text"
+     top="206"
+     width="490">
+        A program with the token may:
+    </text>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Read what&apos;s nearby"
+     layout="topleft"
+     left="20"
+     name="allow_read"
+     top="228"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Read chat (sends other people&apos;s words to the program)"
+     layout="topleft"
+     left="20"
+     name="allow_read_chat"
+     top="248"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Send chat (not used yet)"
+     layout="topleft"
+     left="20"
+     name="allow_send_chat"
+     top="268"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Answer prompts, never L$ requests"
+     layout="topleft"
+     left="20"
+     name="allow_prompts"
+     top="288"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Move and touch things"
+     layout="topleft"
+     left="20"
+     name="allow_move"
+     top="308"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="See inventory"
+     layout="topleft"
+     left="20"
+     name="allow_inventory_read"
+     top="328"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Change inventory and objects"
+     layout="topleft"
+     left="20"
+     name="allow_inventory"
+     top="348"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Upload (not used yet)"
+     layout="topleft"
+     left="20"
+     name="allow_upload"
+     top="368"
+     width="480"/>
+</panel>

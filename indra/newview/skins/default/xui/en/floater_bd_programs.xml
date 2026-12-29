@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ can_resize="true"
+ height="260"
+ layout="topleft"
+ min_height="140"
+ min_width="380"
+ name="bd_programs"
+ save_rect="true"
+ save_visibility="false"
+ single_instance="true"
+ title="Program activity"
+ width="620">
+    <floater.string name="off">Programs can't use Backdraft.</floater.string>
+    <floater.string name="ready">Programs may use Backdraft.</floater.string>
+    <floater.string name="working">A program is working.</floater.string>
+    <floater.string name="paused">Paused. Commands are refused until you resume.</floater.string>
+    <floater.string name="pause">Pause</floater.string>
+    <floater.string name="resume">Resume</floater.string>
+    <text
+     follows="left|top|right"
+     height="16"
+     layout="topleft"
+     left="10"
+     name="state_text"
+     top="26"
+     use_ellipses="true"
+     width="410"/>
+    <button
+     follows="top|right"
+     height="22"
+     label="Pause"
+     layout="topleft"
+     left="430"
+     name="pause_btn"
+     top="22"
+     width="85"/>
+    <button
+     follows="top|right"
+     height="22"
+     label="Stop"
+     layout="topleft"
+     left_pad="5"
+     name="stop_btn"
+     tool_tip="Refuse everything and switch this off in Preferences too. A step that was already sent to Second Life can't be called back."
+     width="85"/>
+    <scroll_list
+     column_padding="4"
+     draw_heading="true"
+     follows="all"
+     height="200"
+     layout="topleft"
+     left="10"
+     multi_select="false"
+     name="lines"
+     top="50"
+     width="600">
+        <scroll_list.columns label="Time" name="time" width="60"/>
+        <scroll_list.columns label="Program" name="program" width="100"/>
+        <scroll_list.columns label="Command" name="command" width="140"/>
+        <scroll_list.columns label="What happened" name="text" dynamic_width="true"/>
+    </scroll_list>
+</floater>

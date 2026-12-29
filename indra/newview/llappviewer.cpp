@@ -27,6 +27,7 @@
 #include "llviewerprecompiledheaders.h"
 
 #include "llappviewer.h"
+#include "bdprograms.h" // Local change: programs on this computer
 
 // Viewer includes
 #include "llversioninfo.h"
@@ -7248,6 +7249,7 @@ void LLAppViewer::disconnectViewer()
 {
     // This is idempotent and also covers disconnect paths that bypass the normal logout request.
     LLChatServiceHistory::stop();
+    BDPrograms::onLogout(); // Local change: programs on this computer
 
     if (gDisconnected)
     {

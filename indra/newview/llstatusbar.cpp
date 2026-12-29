@@ -28,6 +28,7 @@
 #include "llviewerprecompiledheaders.h"
 
 #include "llstatusbar.h"
+#include "bdprograms.h" // Local change: programs on this computer
 
 // viewer includes
 #include "llagent.h"
@@ -474,6 +475,11 @@ bool LLStatusBar::postBuild()
     mScriptOut->setMouseDownCallback(boost::bind(&LLFloaterScriptDebug::show, LLUUID::null));
     mNearbyIcons = LLHUDIcon::scriptIconsNearby();
     // </FS:Ansariel> Script debug
+    // Local change: shows that programs may use the viewer
+    mProgramsIcon = getChild<LLIconCtrl>("bd_programs_icon");
+    mProgramsIcon->setMouseDownCallback([](LLUICtrl*, S32, S32, MASK) { LLFloaterReg::showInstance("bd_programs"); });
+    BDPrograms::instance().onChange([] { if (gStatusBar) gStatusBar->updateProgramsIcon(); });
+    // End of local change
 
     mParcelInfoPanel = getChild<LLPanel>("parcel_info_panel");
     mParcelInfoText = getChild<LLTextBox>("parcel_info_text");
@@ -1638,6 +1644,17 @@ void LLStatusBar::updateHealth()
     }
 }
 
+// Local change: shows that programs may use the viewer, and brighter while one is working
+void LLStatusBar::updateProgramsIcon()
+{
+    const BDPrograms& programs = BDPrograms::instance();
+    const bool on = programs.state() == BDPrograms::State::On;
+    mProgramsIcon->setColor(programs.isPaused() ? LLColor4::orange : LLColor4::white % (programs.isWorking() ? 1.f : 0.55f));
+    if (mProgramsIcon->getVisible() == on) return;
+    mProgramsIcon->setVisible(on);
+    layoutParcelIcons();
+}
+
 void LLStatusBar::layoutParcelIcons()
 {
     // TODO: remove hard-coded values and read them as xml parameters
@@ -1645,6 +1662,7 @@ void LLStatusBar::layoutParcelIcons()
 
     S32 left = FIRST_ICON_HPAD;
 
+    left = layoutWidget(mProgramsIcon, left); // Local change
     left = layoutWidget(mScriptOut, left);
     left = layoutWidget(mDamageText, left);
 

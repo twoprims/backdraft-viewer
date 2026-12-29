@@ -2257,5 +2257,15 @@
        width="200"
        follows="left|top" />
     </panel>
+    <!-- Local change: programs on this computer -->
+    <panel
+     class="bd_panel_programs"
+     filename="panel_preferences_bd_programs.xml"
+     follows="all"
+     label="Programs"
+     layout="topleft"
+     left="1"
+     name="tab-bd-programs"
+     top_pad="5"/>
 </tab_container>
 </panel>

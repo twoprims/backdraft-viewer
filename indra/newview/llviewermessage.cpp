@@ -26,6 +26,8 @@
 
 #include "llviewerprecompiledheaders.h"
 #include "llviewermessage.h"
+#include "bdobjects.h"  // Local change: programs on this computer
+#include "bdprograms.h" // Local change: programs on this computer
 
 // Linden libraries
 #include "llanimationstates.h"
@@ -3475,6 +3477,8 @@ void process_chat_from_simulator(LLMessageSystem *msg, void **user_data)
         }
         // </FS:PP>
 
+        BDPrograms::onChat(chat); // Local change: programs on this computer
+
         LLTranslate::instance().logCharsSeen(mesg.size());
         // <FS:PP> gSavedSettings to LLCachedControl
         // if (gSavedSettings.getBOOL("TranslateChat") && chat.mSourceType != CHAT_SOURCE_SYSTEM)
@@ -4896,6 +4900,9 @@ void process_object_properties(LLMessageSystem *msg, void**user_data)
     }
 
     PermissionsTracker::instance().objectPropertiesCallback(msg);
+
+    // Local change: programs on this computer
+    if (BDPrograms::instanceExists() && BDPrograms::instance().state() == BDPrograms::State::On) BDObjects::onProperties(msg);
 }
 // </FS:Techwolf Lupindo> area search
 
@@ -7687,6 +7694,7 @@ void process_script_question(LLMessageSystem *msg, void **user_data)
             payload["item_id"] = itemid;
             payload["sender"] = sender.getIPandPort();
             payload["questions"] = known_questions;
+            payload["questions_asked"] = questions; // Local change: programs may not grant what the viewer doesn't know
             payload["object_name"] = object_name;
             payload["owner_name"] = owner_name;
 

@@ -94,6 +94,7 @@
 
 #include "llappviewer.h"
 #include "llstartup.h"
+#include "bdprograms.h" // Local change: programs on this computer
 
 #if LL_VELOPACK && LL_WINDOWS
 #include "llvelopack.h"
@@ -3386,6 +3387,7 @@ bool idle_startup()
 
         LLStartUp::setStartupState( STATE_STARTED );
         do_startup_frame();
+        BDPrograms::onLogin(); // Local change: programs on this computer
 
         // <FS:Ansariel> Draw Distance stepping; originally based on SpeedRez by Henri Beauchamp, licensed under LGPL
         if (gSavedSettings.getBOOL("FSRenderFarClipStepping"))

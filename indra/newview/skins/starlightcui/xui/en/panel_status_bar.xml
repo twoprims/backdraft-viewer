@@ -155,6 +155,18 @@
     visible="true"
     width="35"
     />
+  <!-- Local change: shows that programs may use the viewer -->
+  <icon
+    follows="left|top"
+    height="16"
+    image_name="Command_Preferences_Icon"
+    name="bd_programs_icon"
+    top="1"
+    left="255"
+    visible="false"
+    width="16"
+    tool_tip="Programs on this computer may use Backdraft. Click to see what they do."
+    />
   <icon
     follows="right|top"
     height="16"
