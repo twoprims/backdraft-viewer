@@ -44,8 +44,8 @@ const BDParam SET{ "set", "string", "The set's exact name.", true };
 
 LLSD person(const LLUUID& id)
 {
-    LLSD a = LLSD().with("id", id);
-    BDPeople::describe(a, id);
+    LLSD a = LLSD::emptyMap();
+    BDPeople::describe(a, id); // leaves out who it is where RLV hides that
     const std::string nickname = LGGContactSets::getInstance()->getPseudonym(id);
     if (!nickname.empty() && nickname != CS_PSEUDONYM && !a["name"].asString().empty()) a["nickname"] = nickname; // not where RLV hides names
     return a;
@@ -170,7 +170,8 @@ LLSD nickname(const LLSD& args)
     LGGContactSets* sets = LGGContactSets::getInstance();
     if (nickname.empty())
     {
-        if (!sets->hasPseudonym(id)) return LLSD().with("id", id).with("said", "they have no nickname");
+        if (!sets->hasPseudonym(id) || sets->getPseudonym(id) == CS_PSEUDONYM) // the latter only hides the display name
+            return LLSD().with("id", id).with("said", "they have no nickname");
         sets->clearPseudonym(id);
     }
     else

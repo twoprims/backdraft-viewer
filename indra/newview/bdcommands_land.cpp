@@ -81,8 +81,8 @@ LLSD peopleOf(const LLAccessEntry::map& list)
     LLSD people = LLSD::emptyArray();
     for (const auto& [id, entry] : list)
     {
-        LLSD a = LLSD().with("id", id);
-        BDPeople::describe(a, id);
+        LLSD a = LLSD::emptyMap();
+        BDPeople::describe(a, id); // leaves out who it is where RLV hides that
         if (entry.mTime != 0) a["until"] = timeText(entry.mTime);
         people.append(a);
     }
@@ -201,9 +201,10 @@ LLSD land(const LLSD& args)
             LLSD list = LLSD::emptyArray();
             for (const BDLand::Owner& o : *owners)
             {
-                LLSD one = LLSD().with("id", o.id).with("group", o.group).with("count", o.count);
+                LLSD one = LLSD().with("group", o.group).with("count", o.count);
                 const std::string name = BDObjects::personName(o.id, o.group);
                 if (!name.empty()) one["name"] = name;
+                if (!name.empty() || o.group || RlvActions::canShowName(RlvActions::SNC_DEFAULT, o.id)) one["id"] = o.id;
                 if (o.newest > 0) one["newest"] = timeText(o.newest);
                 list.append(one);
             }
