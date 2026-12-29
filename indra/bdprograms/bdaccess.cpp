@@ -130,6 +130,8 @@ const std::vector<std::string>& commands()
         "teleport", "stand", "face", "walk", "gestures", "run_gesture", "set_gesture", "play_animation", "stop_animation",
         "find_place", "place", "places", "parcel", "set_home", "make_landmark",
         "land", "set_land", "land_list", "return_land_objects", "stream", "play_stream",
+        "hud_parts", "touch_hud", "view_hud_face", "view_texture", "view_object_texture", "notecard_items", "copy_from_notecard", "reorder_layer",
+        "contact_sets", "edit_contact_set", "contact_set_people", "nickname", "rlv",
     };
     return all;
 }

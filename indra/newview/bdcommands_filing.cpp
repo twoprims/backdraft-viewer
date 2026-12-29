@@ -27,6 +27,7 @@
 #include "bdcommands.h"
 
 #include "bdobjects.h"
+#include "bdwait.h"
 
 #include "aoengine.h"
 #include "fsfloaterwearablefavorites.h"
@@ -224,6 +225,91 @@ LLSD readText(const LLSD& args)
     LLSD a = LLSD().with("name", item->getName()).with("id", id).with("path", BDCommands::inventoryPath(id)).with("type", BDObjects::typeName(item)).with("text", text.text)
         .with("modify", gAgent.allowOperation(PERM_MODIFY, item->getPermissions(), GP_OBJECT_MANIPULATE));
     if (!text.embedded.empty()) a["embedded_items"] = static_cast<S32>(text.embedded.size());
+    return a;
+}
+
+/// The notecard and what is in it.
+std::pair<LLUUID, std::vector<LLPointer<LLInventoryItem>>> notecardWith(const LLSD& args)
+{
+    const LLUUID id = behindLink(BDCommands::findInventory(args["item"].asString(), false));
+    const LLViewerInventoryItem* item = gInventory.getItem(id);
+    if (!item || item->getType() != LLAssetType::AT_NOTECARD) throw BDError("That isn't a notecard.");
+    return { id, BDObjects::readInventoryText(id).embedded };
+}
+
+LLSD notecardItems(const LLSD& args)
+{
+    const auto [id, inside] = notecardWith(args);
+    LLSD list = LLSD::emptyArray();
+    S32 number = 0;
+    for (const auto& one : inside)
+    {
+        ++number;
+        if (one) list.append(LLSD().with("number", number).with("name", one->getName()).with("type", BDObjects::typeName(one)).with("description", one->getDescription()));
+    }
+    return LLSD().with("id", id).with("items", list);
+}
+
+LLSD copyFromNotecard(const LLSD& args)
+{
+    const auto [id, inside] = notecardWith(args);
+    std::set<S32> chosen;
+    for (const LLSD& one : llsd::inArray(args["items"]))
+    {
+        const std::string text = one.asString();
+        const S32 number = !text.empty() && text.size() < 6 && text.find_first_not_of("0123456789") == std::string::npos ? std::stoi(text) : 0;
+        if (number < 1 || number > static_cast<S32>(inside.size())) throw BDError("`items` takes numbers from notecard_items: 1 to " + std::to_string(inside.size()) + ".");
+        chosen.insert(number);
+    }
+    if (inside.empty()) throw BDError("Nothing is embedded in that notecard.");
+    if (!args.has("items")) for (S32 i = 1; i <= static_cast<S32>(inside.size()); ++i) chosen.insert(i);
+    const LLUUID given = args.has("to") ? BDCommands::findInventory(args["to"].asString(), true) : LLUUID::null;
+
+    struct Copy { LLPointer<LLInventoryItem> item; LLUUID folder, copy; };
+    std::vector<Copy> copies;
+    for (const S32 number : chosen)
+    {
+        const auto& item = inside[number - 1];
+        if (!item) throw BDError("Number " + std::to_string(number) + " can't be read.");
+        const LLUUID folder = given.notNull() ? given : gInventory.findCategoryUUIDForType(LLFolderType::assetTypeToFolderType(item->getType()));
+        BDCommands::mayPutIn(folder);
+        BDCommands::loadInventory(folder);
+        copies.push_back({ item, folder });
+    }
+    // What is there now, so that what comes can be told from it
+    std::set<LLUUID> known;
+    const auto each = [&](const LLUUID& folder, auto&& what)
+    {
+        LLInventoryModel::cat_array_t* folders = nullptr;
+        LLInventoryModel::item_array_t* items = nullptr;
+        gInventory.getDirectDescendentsOf(folder, folders, items);
+        if (items) for (const auto& one : *items) what(one);
+    };
+    for (const Copy& c : copies) each(c.folder, [&](const auto& one) { known.insert(one->getUUID()); });
+    BDCommands::mustBeOn();
+    for (const Copy& c : copies) BDCommands::mayPutIn(c.folder);
+    for (const Copy& c : copies) copy_inventory_from_notecard(c.folder, LLUUID::null, id, c.item, 0);
+    bdWaitFor(20.f, [&]
+    {
+        bool all = true;
+        for (Copy& c : copies)
+        {
+            if (c.copy.isNull()) each(c.folder, [&](const auto& one)
+            {
+                if (c.copy.isNull() && one->getType() == c.item->getType() && one->getName() == c.item->getName() && known.insert(one->getUUID()).second) c.copy = one->getUUID();
+            });
+            all = all && c.copy.notNull();
+        }
+        return all;
+    });
+    LLSD done = LLSD::emptyArray(), missing = LLSD::emptyArray();
+    for (const Copy& c : copies)
+    {
+        if (c.copy.notNull()) done.append(LLSD().with("name", c.item->getName()).with("id", c.copy).with("path", BDCommands::inventoryPath(c.copy)));
+        else missing.append(c.item->getName());
+    }
+    LLSD a = LLSD().with("copied", done).with("said", "copied " + std::to_string(done.size()) + " of " + std::to_string(copies.size()));
+    if (missing.size() > 0) a["unconfirmed"] = missing; // asked for, but not seen yet
     return a;
 }
 
@@ -529,6 +615,8 @@ std::vector<BDCommand> BDCommands::filing()
     const char* FOLDER = "a folder's path or UUID.";
     return {
         make("read_text", BDPermission::SeeInventory, "The text of a notecard (takes copy permission) or a script (copy and modify) in the inventory. embedded_items: how many landmarks and the like a notecard holds; each stands in the text as one special character.", { ITEM }, readText),
+        make("notecard_items", BDPermission::SeeInventory, "What is embedded in a notecard in the inventory: landmarks, objects and the like, each with its number.", { ITEM }, notecardItems),
+        make("copy_from_notecard", CHANGE, "Copies what is embedded in a notecard into the inventory.", { ITEM, { "items", "strings", "Which, by number from notecard_items. Left out: all." }, { "to", "string", "The folder: path or UUID. Left out: the usual one for each kind." } }, copyFromNotecard),
         make("write_notecard", CHANGE, "Replaces a notecard's text. The old text is saved on this computer first (`backup`). Keep the special characters of embedded items.", { ITEM, { "text", "string", "The new text.", true }, { "append", "boolean", "Add the text at the end, on a new line, instead." } }, [](const LLSD& args) { return writeText(args, false); }),
         make("write_script", CHANGE, "Replaces a script's source and compiles it. The old source is saved on this computer first (`backup`). It is saved even when it doesn't compile: see `compiled` and `errors`.", { ITEM, { "text", "string", "The new source.", true }, { "mono", "boolean", "Compile for Mono (true, the default) or LSL2 (false)." } }, [](const LLSD& args) { return writeText(args, true); }),
         make("make_folder", CHANGE, "Makes a new folder.", { { "name", "string", "At most 63 characters.", true }, { "in", "string", "The folder to make it in: path or UUID. Left out: My Inventory." } }, makeFolder),

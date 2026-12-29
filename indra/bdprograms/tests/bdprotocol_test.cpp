@@ -177,4 +177,23 @@ template<> template<> void protocol_test::test<7>()
     ask("GET", "/api/events", "", "after=12&wait=0.5&types=chat%2Cprompt");
     ensure_equals("ok", status, 200); ensure_equals("after", got["after"].asInteger(), 12); ensure_equals("types", got["types"].asString(), "chat,prompt");
 }
+
+template<> template<> void protocol_test::test<8>()
+{
+    set_test_name("a picture in an answer");
+    BDCommand c;
+    c.name = "view"; c.permission = BDPermission::Read;
+    c.run = [](const LLSD&, const BDContext&) { return LLSD().with("width", 4).with("image", LLSD().with("mime_type", "image/png").with("data", "aGk=")); };
+    protocol.add(c);
+    const json::value plain = ask("POST", "/api/call/view", "{}");
+    ensure_equals("plain JSON has it all", plain.at("image").at("data").as_string(), "aGk=");
+    const json::value a = rpc("tools/call", R"({"name":"view","arguments":{}})");
+    const json::array& content = a.at("result").at("content").as_array();
+    ensure_equals("text and picture", content.size(), size_t(2));
+    ensure("not twice", std::string(content[0].at("text").as_string()).find("aGk=") == std::string::npos);
+    ensure("the rest is there", std::string(content[0].at("text").as_string()).find("\"width\":4") != std::string::npos);
+    ensure_equals("its type", content[1].at("type").as_string(), "image");
+    ensure_equals("its kind", content[1].at("mimeType").as_string(), "image/png");
+    ensure_equals("itself", content[1].at("data").as_string(), "aGk=");
+}
 }

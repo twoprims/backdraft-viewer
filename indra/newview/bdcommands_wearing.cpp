@@ -263,6 +263,31 @@ LLSD takeOff(const LLSD& args)
     if (folder ? a["came_off"].size() == 0 : isWorn(id)) throw BDError("Second Life was asked, but " + quoted(name) + " is still on after 20 seconds. Look with wearing.");
     return LLSD(a).with("id", id).with("said", "took off " + quoted(name));
 }
+
+LLSD reorderLayer(const LLSD& args)
+{
+    ready();
+    const LLUUID id = gInventory.getLinkedItemID(BDCommands::findInventory(args["item"].asString(), false));
+    const auto find = [&]
+    {
+        for (const Worn& one : allWorn()) if (one.id == id) return one;
+        throw BDError("It isn't worn.");
+    };
+    const Worn is = find();
+    if (is.kind != "clothing") throw BDError("Only clothing has layers.");
+    const S32 to = BDRules::moved(args["move"].asString(), is.layer - 1, is.layers);
+    if (to == is.layer - 1) return LLSD().with("id", id).with("layer", is.layer).with("layers", is.layers).with("said", quoted(is.name) + " is there already");
+    const LLWearableType::EType type = gInventory.getItem(id) ? gInventory.getItem(id)->getWearableType() : LLWearableType::WT_INVALID;
+    if (type == LLWearableType::WT_INVALID) throw BDError("The item is gone.");
+    if (RlvActions::isRlvEnabled() && gRlvWearableLocks.hasLockedWearable(type)) throw BDError("RLV holds something on that layer.");
+    LLViewerInventoryItem* link = nullptr;
+    LLInventoryModel::item_array_t links = gInventory.collectLinksTo(id);
+    for (const auto& one : links) if (gInventory.isObjectDescendentOf(one->getUUID(), LLAppearanceMgr::instance().getCOF())) link = one;
+    // The viewer counts from the skin outwards
+    if (!link || !LLAppearanceMgr::instance().reorderWearable(link, static_cast<U32>(is.layers - 1 - to))) throw BDError("The viewer didn't move it.");
+    const Worn now = find();
+    return LLSD().with("id", id).with("layer", now.layer).with("layers", now.layers).with("said", "moved " + quoted(is.name));
+}
 }
 
 std::vector<BDCommand> BDCommands::wearing()
@@ -285,5 +310,6 @@ std::vector<BDCommand> BDCommands::wearing()
             ITEM, { "mode", "string", "add (the default): beside what is worn. wear: in place of what is on the same layer or point. replace_outfit: a folder in place of the whole outfit, HUDs too; body parts stay unless the folder has others." },
             { "point", "string", "One object: the attachment point instead of its own, by name (\"left hand\", \"HUD top left\") or number." } }, wear),
         make("take_off", BDPermission::Change, "Takes off clothing or an attachment, or everything worn from a folder. Body parts stay, and what RLV holds on.", { ITEM }, takeOff),
+        make("reorder_layer", BDPermission::Change, "Moves worn clothing (a tattoo, a shirt) up or down among what is worn on the same layer. The top one is drawn over the others. `wearing` tells layer and layers.", { ITEM, { "move", "string", "up, down, top, bottom, or its new place from the top (1).", true } }, reorderLayer),
     };
 }

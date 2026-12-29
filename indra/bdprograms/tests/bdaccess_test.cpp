@@ -105,7 +105,7 @@ template<> template<> void access_test::test<4>()
 template<> template<> void access_test::test<5>()
 {
     set_test_name("only commands on the list can exist, and none of them can do what is never allowed");
-    ensure_equals("how many", BDAccess::commands().size(), size_t(111)); // change this when you add one on purpose
+    ensure_equals("how many", BDAccess::commands().size(), size_t(124)); // change this when you add one on purpose
     for (const std::string& name : BDAccess::commands())
     {
         for (const char* never : { "pay", "buy", "money", "debit", "setting", "menu", "key", "click", "press", "trash", "ui", "execute", "eval" })

@@ -33,6 +33,7 @@
 #include <set>
 #include <regex>
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 
 LLUUID BDRules::pick(const std::vector<Thing>& things, const std::string& wanted, const std::string& kind)
@@ -206,3 +207,48 @@ std::vector<BDRules::Thing> BDRules::missing(const std::vector<Thing>& from, con
 }
 
 std::string BDRules::hears(F32 distance) { return distance <= 10.f ? "whisper" : distance <= 20.f ? "talk" : distance <= 100.f ? "shout" : "no"; }
+
+S32 BDRules::moved(const std::string& move, S32 now, S32 count)
+{
+    std::string word = move;
+    LLStringUtil::toLower(word);
+    if (word == "up") return std::max(now - 1, 0);
+    if (word == "down") return std::min(now + 1, count - 1);
+    if (word == "top") return 0;
+    if (word == "bottom") return count - 1;
+    const bool number = !word.empty() && word.size() < 6 && word.find_first_not_of("0123456789") == std::string::npos;
+    const S32 place = number ? std::stoi(word) : 0;
+    if (place < 1 || place > count) throw BDError("Say up, down, top, bottom or a place from 1 to " + std::to_string(count) + ".");
+    return place - 1;
+}
+
+std::pair<F64, F64> BDRules::toPicture(const Laid& laid, F64 s, F64 t)
+{
+    // About the middle: turned, then repeated, then moved, as the viewer draws it
+    s -= 0.5;
+    t -= 0.5;
+    const F64 c = std::cos(laid.angle), n = std::sin(laid.angle);
+    return { (s * c + t * n) * laid.repeat_s + laid.offset_s + 0.5, (t * c - s * n) * laid.repeat_t + laid.offset_t + 0.5 };
+}
+
+std::optional<std::pair<F64, F64>> BDRules::toFace(const Laid& laid, F64 u, F64 v)
+{
+    if (std::abs(laid.repeat_s) < 1e-6 || std::abs(laid.repeat_t) < 1e-6) return std::nullopt;
+    const F64 c = std::cos(laid.angle), n = std::sin(laid.angle), a = u - 0.5 - laid.offset_s, b = v - 0.5 - laid.offset_t;
+    // Half the diagonal of the face reaches this far in repeats
+    const F64 far_s = std::min(std::abs(laid.repeat_s), 100.0) * 0.7072, far_t = std::min(std::abs(laid.repeat_t), 100.0) * 0.7072;
+    std::optional<std::pair<F64, F64>> best;
+    F64 nearest = 0;
+    for (F64 i = std::ceil(-far_s - a); i <= far_s - a; ++i)
+    {
+        for (F64 j = std::ceil(-far_t - b); j <= far_t - b; ++j)
+        {
+            const F64 x = (a + i) / laid.repeat_s, y = (b + j) / laid.repeat_t;
+            const F64 s = x * c - y * n, t = x * n + y * c, away = s * s + t * t;
+            if (std::abs(s) > 0.5 + 1e-9 || std::abs(t) > 0.5 + 1e-9 || (best && away >= nearest)) continue;
+            best = { std::clamp(s + 0.5, 0.0, 1.0), std::clamp(t + 0.5, 0.0, 1.0) };
+            nearest = away;
+        }
+    }
+    return best;
+}

@@ -326,8 +326,11 @@ void BDProtocol::mcp(const BDRequest& request, const BDContext& context, BDReply
     if (!command) return reply(respond(200, rpcError(*id, -32602, "No such tool.")));
     auto done = [reply, id = *id, world = command->worldText](int, LLSD answer)
     {
-        const json::object content{ { "type", "text" }, { "text", json::serialize(toAnswer(answer, world)) } };
-        reply(respond(200, rpcResult(id, json::object{ { "content", json::array{ content } }, { "isError", !answer["ok"].asBoolean() } })));
+        const LLSD image = answer["image"]; // goes as a picture of its own
+        if (image.isMap()) answer.erase("image");
+        json::array content{ json::object{ { "type", "text" }, { "text", json::serialize(toAnswer(answer, world)) } } };
+        if (image.isMap()) content.push_back(json::object{ { "type", "image" }, { "data", image["data"].asString() }, { "mimeType", image["mime_type"].asString() } });
+        reply(respond(200, rpcResult(id, json::object{ { "content", content }, { "isError", !answer["ok"].asBoolean() } })));
     };
     LLSD args;
     try

@@ -73,6 +73,16 @@ namespace BDRules
     /// The text with more at the end, on a line of its own.
     std::string added(const std::string& text, const std::string& more);
 
+    /// Where it goes in a list of `count`, from the first at 0, by "up", "down", "top", "bottom" or its new number from 1. Throws a BDError.
+    S32 moved(const std::string& move, S32 now, S32 count);
+
+    /// How a texture lies on a face, as Second Life keeps it. The angle in radians.
+    struct Laid { F64 repeat_s = 1, repeat_t = 1, offset_s = 0, offset_t = 0, angle = 0; };
+    /// From the place on the face (0 to 1) to the place in the picture, which may lie in a repeat of it.
+    std::pair<F64, F64> toPicture(const Laid& laid, F64 s, F64 t);
+    /// Back again, for a place in the picture from 0 to 1: of its repeats the one nearest the middle of the face. None: the face doesn't show it.
+    std::optional<std::pair<F64, F64>> toFace(const Laid& laid, F64 u, F64 v);
+
     /// What is in the first and not in the second.
     std::vector<Thing> missing(const std::vector<Thing>& from, const std::vector<Thing>& in);
 }

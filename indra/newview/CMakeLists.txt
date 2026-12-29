@@ -101,6 +101,7 @@ set(viewer_SOURCE_FILES
     bdcommands_chat.cpp
     bdcommands_filing.cpp
     bdcommands_groups.cpp
+    bdcommands_huds.cpp
     bdcommands_land.cpp
     bdcommands_moving.cpp
     bdcommands_places.cpp
@@ -109,6 +110,7 @@ set(viewer_SOURCE_FILES
     bdcommands_people.cpp
     bdcommands_profiles.cpp
     bdcommands_prompts.cpp
+    bdcommands_sets.cpp
     bdcommands_status.cpp
     bdcommands_uploading.cpp
     bdcommands_wearing.cpp
@@ -117,6 +119,7 @@ set(viewer_SOURCE_FILES
     bdgroups.cpp
     bdland.cpp
     bdobjects.cpp
+    bdpictures.cpp
     bdplaces.cpp
     bdpeople.cpp
     bdpanelprograms.cpp
@@ -1009,6 +1012,7 @@ set(viewer_HEADER_FILES
     bdgroups.h
     bdland.h
     bdobjects.h
+    bdpictures.h
     bdplaces.h
     bdwait.h
     bdpeople.h

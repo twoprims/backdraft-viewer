@@ -201,4 +201,41 @@ template<> template<> void rules_test::test<13>()
     ensure("came off", off.size() == 1 && off[0].id == A);
     ensure("came on", on.size() == 1 && on[0].id == C);
 }
+
+template<> template<> void rules_test::test<15>()
+{
+    set_test_name("a new place in a list");
+    ensure_equals("up", BDRules::moved("up", 2, 4), 1);
+    ensure_equals("down", BDRules::moved("Down", 2, 4), 3);
+    ensure_equals("top", BDRules::moved("top", 2, 4), 0);
+    ensure_equals("bottom", BDRules::moved("bottom", 0, 4), 3);
+    ensure_equals("number", BDRules::moved("2", 3, 4), 1);
+    ensure_equals("already there", BDRules::moved("top", 0, 4), 0);
+    for (const char* no : { "", "0", "5", "-1", "2x", "sideways", "99999999999" })
+    {
+        bool refused = false;
+        try { BDRules::moved(no, 1, 4); } catch (const BDError&) { refused = true; }
+        ensure(std::string("refused: ") + no, refused);
+    }
+}
+
+template<> template<> void rules_test::test<16>()
+{
+    set_test_name("places on a face and in its picture");
+    const auto is = [](const std::string& what, const std::pair<F64, F64>& got, F64 a, F64 b) { ensure(what, std::abs(got.first - a) < 1e-6 && std::abs(got.second - b) < 1e-6); };
+    is("plain", BDRules::toPicture({}, 0.25, 0.75), 0.25, 0.75);
+    is("quarter of an atlas", BDRules::toPicture({ 0.5, 0.5, 0.25, -0.25, 0 }, 0.5, 0.5), 0.75, 0.25);
+    is("turned", BDRules::toPicture({ 1, 1, 0, 0, 1.5707963267948966 }, 1.0, 0.5), 0.5, 0.0);
+    for (const BDRules::Laid& laid : { BDRules::Laid{}, BDRules::Laid{ 0.5, 0.5, 0.25, -0.25, 0 }, BDRules::Laid{ 1, 1, 0, 0, 0.7 }, BDRules::Laid{ -1, 1, 0, 0, 0 }, BDRules::Laid{ 0.25, 2, 0.6, 0.1, 0.3 } })
+    {
+        const auto picture = BDRules::toPicture(laid, 0.4, 0.55);
+        const auto face = BDRules::toFace(laid, picture.first - std::floor(picture.first), picture.second - std::floor(picture.second));
+        ensure("found", face.has_value());
+        const auto again = BDRules::toPicture(laid, face->first, face->second);
+        ensure("the same place in the picture", std::abs((again.first - picture.first) - std::round(again.first - picture.first)) < 1e-6 && std::abs((again.second - picture.second) - std::round(again.second - picture.second)) < 1e-6);
+    }
+    is("back from an atlas", *BDRules::toFace({ 0.5, 0.5, 0.25, -0.25, 0 }, 0.75, 0.25), 0.5, 0.5);
+    ensure("not shown", !BDRules::toFace({ 0.5, 0.5, 0.25, -0.25, 0 }, 0.25, 0.25));
+    ensure("no repeats at all", !BDRules::toFace({ 0, 1, 0, 0, 0 }, 0.25, 0.25));
+}
 }
