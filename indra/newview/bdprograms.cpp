@@ -202,7 +202,7 @@ void BDPrograms::add(BDCommand command)
 
 void BDPrograms::addCommands()
 {
-    for (const auto& group : { BDCommands::status(mEvents), BDCommands::chat(), BDCommands::people(), BDCommands::profiles(), BDCommands::groups(), BDCommands::moving(), BDCommands::places(), BDCommands::objects(), BDCommands::building(), BDCommands::uploading(), BDCommands::inventory(), BDCommands::filing(), BDCommands::wearing(),
+    for (const auto& group : { BDCommands::status(mEvents), BDCommands::chat(), BDCommands::people(), BDCommands::profiles(), BDCommands::groups(), BDCommands::moving(), BDCommands::places(), BDCommands::land(), BDCommands::objects(), BDCommands::building(), BDCommands::uploading(), BDCommands::inventory(), BDCommands::filing(), BDCommands::wearing(),
                                BDCommands::prompts([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); }), BDCommands::changes() })
     {
         for (const BDCommand& command : group) add(command);

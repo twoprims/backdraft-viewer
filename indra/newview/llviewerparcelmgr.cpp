@@ -26,6 +26,8 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "bdland.h"
+
 #include "llviewerparcelmgr.h"
 
 // Library includes
@@ -1675,6 +1677,8 @@ void LLViewerParcelMgr::processParcelProperties(LLMessageSystem *msg, void **use
         return;
     }
 
+    if (BDLand::onParcel(msg)) return; // Local change: a program on this computer asked for it
+
     // Decide where the data will go.
     LLParcel* parcel = NULL;
     if (sequence_id == SELECTED_PARCEL_SEQ_ID)
@@ -2190,6 +2194,8 @@ void LLViewerParcelMgr::processParcelAccessListReply(LLMessageSystem *msg, void 
     msg->getU32Fast( _PREHASH_Data, _PREHASH_Flags, message_flags);
     msg->getS32Fast( _PREHASH_Data, _PREHASH_LocalID, parcel_id);
 
+    BDLand::onLists(msg); // Local change: programs on this computer
+
     LLParcel* parcel = LLViewerParcelMgr::getInstance()->mCurrentParcel;
     if (!parcel) return;
 
@@ -2239,6 +2245,8 @@ void LLViewerParcelMgr::processParcelDwellReply(LLMessageSystem* msg, void**)
 
     F32 dwell;
     msg->getF32("Data", "Dwell", dwell);
+
+    BDLand::onTraffic(local_id, dwell); // Local change: programs on this computer
 
     if (local_id == LLViewerParcelMgr::getInstance()->mCurrentParcel->getLocalID())
     {

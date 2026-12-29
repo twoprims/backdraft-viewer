@@ -129,6 +129,7 @@ const std::vector<std::string>& commands()
         "leave_group", "invite_to_group", "join_group", "set_charter", "save_role", "delete_role",
         "teleport", "stand", "face", "walk", "gestures", "run_gesture", "set_gesture", "play_animation", "stop_animation",
         "find_place", "place", "places", "parcel", "set_home", "make_landmark",
+        "land", "set_land", "land_list", "return_land_objects", "stream", "play_stream",
     };
     return all;
 }

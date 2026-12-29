@@ -25,6 +25,8 @@
  */
 
 #include "llviewerprecompiledheaders.h"
+
+#include "bdland.h"
 #include "llviewermessage.h"
 #include "bdobjects.h"  // Local change: programs on this computer
 #include "bdprograms.h" // Local change: programs on this computer
@@ -8860,6 +8862,8 @@ void process_covenant_reply(LLMessageSystem* msg, void**)
     msg->getU32("Data", "CovenantTimestamp", covenant_timestamp);
     msg->getString("Data", "EstateName", estate_name);
     msg->getUUID("Data", "EstateOwnerID", estate_owner_id);
+
+    BDLand::onCovenant(estate_name, estate_owner_id, covenant_id, covenant_timestamp); // Local change: programs on this computer
 
     LLPanelEstateCovenant::updateEstateName(estate_name);
     LLPanelLandCovenant::updateEstateName(estate_name);

@@ -26,6 +26,8 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "bdland.h"
+
 #include <sstream>
 #include <time.h>
 
@@ -1669,6 +1671,8 @@ void LLPanelLandObjects::onClickRefresh(void* userdata)
 // static
 void LLPanelLandObjects::processParcelObjectOwnersReply(LLMessageSystem *msg, void **)
 {
+    if (BDLand::onOwners(msg)) return; // Local change: a program on this computer asked for it
+
     LLPanelLandObjects* self = LLFloaterLand::getCurrentPanelLandObjects();
 
     if (!self)

@@ -50,6 +50,7 @@ namespace BDCommands
     std::vector<BDCommand> groups();
     std::vector<BDCommand> moving();
     std::vector<BDCommand> places();
+    std::vector<BDCommand> land();
     std::vector<BDCommand> objects();
     std::vector<BDCommand> building();
     std::vector<BDCommand> inventory();
