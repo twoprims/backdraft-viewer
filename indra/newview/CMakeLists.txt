@@ -118,6 +118,7 @@ set(viewer_SOURCE_FILES
     bdfloaterprograms.cpp
     bdgroups.cpp
     bdland.cpp
+    bdnews.cpp
     bdobjects.cpp
     bdpictures.cpp
     bdplaces.cpp
@@ -1011,6 +1012,7 @@ set(viewer_HEADER_FILES
     bdfloaterprograms.h
     bdgroups.h
     bdland.h
+    bdnews.h
     bdobjects.h
     bdpictures.h
     bdplaces.h

@@ -66,6 +66,8 @@ public:
     void log(const std::string& program, const std::string& command, bool ok, const std::string& text);
 
     void addEvent(const std::string& type, BDPermission permission, const LLSD& data);
+    /// What Second Life itself tells the person. From the viewer's message handler.
+    static void onAlert(const std::string& text);
 
     /// Something the icon, the window or Preferences show has changed.
     boost::signals2::connection onChange(std::function<void()> changed) { return mChanged.connect(changed); }
@@ -82,6 +84,7 @@ private:
     boost::signals2::scoped_connection mMessages;
     std::unique_ptr<BDProtocol> mProtocol;
     std::shared_ptr<BDEvents> mEvents;
+    std::unique_ptr<class BDNews> mNews;
     BDHttpServer mServer;
     U32 mSession = 0;                       // requests from before a stop belong to nobody
     State mState = State::Off;

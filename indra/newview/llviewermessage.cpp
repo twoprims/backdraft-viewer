@@ -6932,6 +6932,8 @@ void process_alert_core(const std::string& message, bool modal)
     }
     // </FS:PP>
 
+    BDPrograms::onAlert(message); // Local change: programs on this computer
+
     const std::string ALERT_PREFIX("ALERT: ");
     const std::string NOTIFY_PREFIX("NOTIFY: ");
     if (message.find(ALERT_PREFIX) == 0)

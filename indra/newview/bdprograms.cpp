@@ -28,6 +28,7 @@
 
 #include "bdcommands.h"
 #include "bdgroups.h"
+#include "bdnews.h"
 #include "bdobjects.h"
 
 #include "llagent.h"
@@ -143,6 +144,7 @@ void BDPrograms::start()
             [this](const BDContext& context, const std::string& command, bool ok, const std::string& text) { log(context.program, command, ok, text); });
         mProtocol = std::make_unique<BDProtocol>(*mQueue, avatar, "Backdraft " + LLVersionInfo::instance().getVersion());
         addCommands();
+        mNews = std::make_unique<BDNews>([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); });
         mMessages = LLIMModel::instance().addNewMsgCallback([](const LLSD& message)
         {
             BDCommands::heardIM(message, [](const std::string& type, BDPermission permission, const LLSD& data) { BDPrograms::instance().addEvent(type, permission, data); });
@@ -164,6 +166,7 @@ void BDPrograms::stop()
         BDCommands::stopChanges();
         mQueue->stop();
         mServer.stop();
+        mNews.reset();
         mProtocol.reset();
         mQueue.reset();
         mEvents.reset();
@@ -218,6 +221,12 @@ void BDPrograms::onChat(const LLChat& chat)
 {
     if (!BDPrograms::instanceExists() || BDPrograms::instance().mState != State::On) return;
     BDCommands::heard(chat, [](const std::string& type, BDPermission permission, const LLSD& data) { BDPrograms::instance().addEvent(type, permission, data); });
+}
+
+void BDPrograms::onAlert(const std::string& text)
+{
+    if (!BDPrograms::instanceExists() || BDPrograms::instance().mState != State::On || text.empty()) return;
+    BDPrograms::instance().addEvent("alert", BDPermission::Read, LLSD().with("text", text[0] == '/' ? text.substr(1) : text));
 }
 
 void BDPrograms::log(const std::string& program, const std::string& command, bool ok, const std::string& text)

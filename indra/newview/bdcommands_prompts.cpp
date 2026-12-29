@@ -175,6 +175,16 @@ void Watch::changed(const LLSD& what)
         if (S32 number = mPrompts.remove(id)) mAdd("prompt_gone", BDPermission::Prompts, LLSD().with("prompt", number));
         return;
     }
+    if (notification->getName() == "GroupNotice")
+    {
+        if (what["sigtype"].asString() != "add") return; // kept from before
+        const LLSD& payload = notification->getPayload();
+        LLSD a = LLSD().with("group_id", payload["group_id"]).with("group_name", notification->getSubstitutions()["GROUP"]).with("subject", payload["subject"]).with("text", payload["message"]);
+        addPerson(a, "from", payload["sender_id"].asUUID());
+        if (!payload["inventory_name"].asString().empty()) a["attachment"] = payload["inventory_name"];
+        mAdd("notice", BDPermission::ReadChat, a);
+        return;
+    }
     LLSD details;
     const std::string kind = describe(notification, details);
     if (!kind.empty() && mPrompts.add(id, kind, details)) mAdd("prompt", BDPermission::Prompts, asEvent(mPrompts.all().back()));

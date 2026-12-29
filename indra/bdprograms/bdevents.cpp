@@ -92,12 +92,12 @@ BDCommand BDEvents::command(std::function<LLSD(const LLSD&, const BDContext&)> r
     BDCommand c;
     c.name = "events";
     c.permission = BDPermission::Read;
-    c.description = "What happened after event number `after`: prompts that need an answer, prompts that are gone, and lines of chat (each with its conversation), as far as the token allows. "
+    c.description = "What happened after event number `after`: prompts that need an answer, prompts that are gone, lines of chat (each with its conversation), group notices, friends who come and go, a new region, and alerts from Second Life itself, as far as the token allows. "
                     "With `wait`, waits up to that many seconds for something new. Pass back the `next_after` and `run` it returns.";
     c.params = { { "after", "integer", "The event number to read after (0: everything kept, up to 500)." },
                  { "wait", "number", "Seconds to wait when there's nothing new yet (0 to 50; default 0)." },
                  { "max", "integer", "At most this many (1 to 1000; default 100)." },
-                 { "types", "string", "Only these types, comma-separated (\"chat,prompt\")." },
+                 { "types", "string", "Only these types, comma-separated (\"chat,prompt,prompt_gone,notice,friend,region,alert\")." },
                  { "run", "string", "The run `after` came from: after a restart, it reads from the start." } };
     c.run = std::move(run);
     c.queued = false;
