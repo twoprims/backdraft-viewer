@@ -53,7 +53,7 @@ bool BDFloaterDelete::postBuild()
     {
         LLStringUtil::format_map_t where;
         where["METERS"] = std::to_string(ll_round(static_cast<F32>((object->getPositionGlobal() - gAgent.getPositionGlobal()).magVec())));
-        args["WHERE"] = getString(object->isAttachment() ? "worn" : object->permYouOwner() ? "yours" : "not_yours", where);
+        args["WHERE"] = " " + getString(object->isAttachment() ? "worn" : object->permYouOwner() ? "yours" : "not_yours", where);
     }
     const bool one = request->items.size() == 1;
     getChild<LLTextBox>("question")->setText(getString(one ? "question_one" : "question", args));
