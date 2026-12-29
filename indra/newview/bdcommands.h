@@ -31,11 +31,13 @@
 #include "lluuid.h"
 
 class LLViewerInventoryItem;
+class LLViewerObject;
 
 namespace BDCommands
 {
     std::vector<BDCommand> status(std::shared_ptr<BDEvents> events);
     std::vector<BDCommand> objects();
+    std::vector<BDCommand> building();
     std::vector<BDCommand> inventory();
     std::vector<BDCommand> filing();
     std::vector<BDCommand> wearing();
@@ -63,6 +65,11 @@ namespace BDCommands
     void changeNextOwner(LLViewerInventoryItem* item, const LLSD& args);
     /// Saves the text on this computer. Returns the file, which is there afterwards.
     std::string backUp(const std::string& where, const LLViewerInventoryItem* item, const std::string& text);
+
+    /// Right before doing something to an object: not while the person is asked about deleting from it, nor when RLV holds it. Throws a BDError.
+    LLViewerObject* mayWorkOn(const LLUUID& prim);
+    /// Whether a program may put things in this folder. Throws a BDError.
+    void mayPutIn(const LLUUID& folder);
 
     std::vector<BDCommand> changes();
     void stopChanges();

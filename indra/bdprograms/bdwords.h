@@ -1,0 +1,56 @@
+/**
+ * @file bdwords.h
+ * @brief Reads what programs write for numbers, colors and directions
+ *
+ * $LicenseInfo:firstyear=2026&license=viewerlgpl$
+ * Backdraft Viewer Source Code
+ * Copyright (C) 2026, primfire
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation;
+ * version 2.1 of the License only.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * $/LicenseInfo$
+ */
+
+#ifndef BD_WORDS_H
+#define BD_WORDS_H
+
+#include "stdtypes.h"
+
+#include <array>
+#include <string>
+#include <vector>
+
+/// Each throws a BDError that says what it takes.
+namespace BDWords
+{
+    /// "0", "0,2-4": in order, each once. Nothing or "all": empty.
+    std::vector<S32> numbers(const std::string& text, S32 first, S32 last, const std::string& what);
+
+    /// "128, 64, 23.5", with commas or spaces, also in < > as scripts write it.
+    std::array<F64, 3> three(const std::string& text, const std::string& what);
+
+    /// "#ff8800", "255, 136, 0" or a plain name.
+    std::array<U8, 3> color(const std::string& text);
+    std::string colorText(const std::array<U8, 3>& color);
+
+    /// "up 0.5", "forward 1 left 25cm", "x -0.1". Directions: forward, back, left, right, up, down, north, south, east, west, x, y, z.
+    struct Step { std::string direction; F64 meters; };
+    std::vector<Step> steps(const std::string& text);
+
+    /// "left 90", "right 45", "around": axis u, straight up. "x 15": about its own axis x, y or z.
+    struct Turn { char axis; F64 degrees; };
+    Turn turn(const std::string& text);
+}
+
+#endif // BD_WORDS_H

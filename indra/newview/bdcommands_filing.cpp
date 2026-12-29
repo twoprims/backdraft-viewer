@@ -495,6 +495,8 @@ LLSD setProperties(const LLSD& args)
 }
 }
 
+void BDCommands::mayPutIn(const LLUUID& folder) { ::mayPutIn(folder); }
+
 std::vector<BDCommand> BDCommands::filing()
 {
     auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))

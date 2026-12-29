@@ -75,12 +75,8 @@ F64 now() { return LLTimer::getTotalSeconds(); }
 /// Ask this again right before each change: everything may be different after a wait. `add`: only to put something in.
 LLViewerObject* changeable(const LLUUID& id, bool add = false)
 {
-    BDCommands::mustBeOn();
-    LLViewerObject* prim = BDObjects::get(id);
-    LLViewerObject* root = prim->getRootEdit();
-    deletes().refuseChange(root->getID());
+    LLViewerObject* prim = BDCommands::mayWorkOn(id);
     if (!prim->permModify() && !(add && prim->flagAllowInventoryAdd())) throw BDError("You may not modify this object.");
-    if (!RlvActions::canEdit(prim) || (prim->isAttachment() && gRlvAttachmentLocks.isLockedAttachment(root))) throw BDError("RLV doesn't allow changing this object.");
     return prim;
 }
 
@@ -400,6 +396,16 @@ LLSD copyFromObject(const LLSD& args)
     throw BDError("Second Life was asked, but " + quoted(name) + " isn't in the folder after 12 seconds. Look with list_folder before trying again.");
 }
 
+}
+
+LLViewerObject* BDCommands::mayWorkOn(const LLUUID& id)
+{
+    mustBeOn();
+    LLViewerObject* prim = BDObjects::get(id);
+    LLViewerObject* root = prim->getRootEdit();
+    deletes().refuseChange(root->getID());
+    if (!RlvActions::canEdit(prim) || (prim->isAttachment() && gRlvAttachmentLocks.isLockedAttachment(root))) throw BDError("RLV doesn't allow changing this object.");
+    return prim;
 }
 
 std::string BDCommands::backUp(const std::string& object, const LLViewerInventoryItem* item, const std::string& text)

@@ -96,6 +96,7 @@ set(viewer_SOURCE_FILES
     ao.cpp
     aoengine.cpp
     aoset.cpp
+    bdcommands_building.cpp
     bdcommands_changes.cpp
     bdcommands_filing.cpp
     bdcommands_inventory.cpp
