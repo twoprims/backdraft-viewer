@@ -26,6 +26,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "bdgroups.h"
 #include "llpanelgroupnotices.h"
 
 #include "llview.h"
@@ -486,6 +487,8 @@ void LLPanelGroupNotices::processGroupNoticesListReply(LLMessageSystem* msg, voi
 {
     LLUUID group_id;
     msg->getUUID("AgentData", "GroupID", group_id);
+
+    BDGroups::onNoticeList(group_id, msg); // Local change: programs on this computer
 
     std::map<LLUUID,LLPanelGroupNotices*>::iterator it = sInstances.find(group_id);
     if (it == sInstances.end())

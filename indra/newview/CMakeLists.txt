@@ -100,6 +100,7 @@ set(viewer_SOURCE_FILES
     bdcommands_changes.cpp
     bdcommands_chat.cpp
     bdcommands_filing.cpp
+    bdcommands_groups.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
     bdcommands_people.cpp
@@ -110,6 +111,7 @@ set(viewer_SOURCE_FILES
     bdcommands_wearing.cpp
     bdfloaterdelete.cpp
     bdfloaterprograms.cpp
+    bdgroups.cpp
     bdobjects.cpp
     bdpeople.cpp
     bdpanelprograms.cpp
@@ -999,6 +1001,7 @@ set(viewer_HEADER_FILES
     bdcommands.h
     bdfloaterdelete.h
     bdfloaterprograms.h
+    bdgroups.h
     bdobjects.h
     bdpeople.h
     bdpanelprograms.h

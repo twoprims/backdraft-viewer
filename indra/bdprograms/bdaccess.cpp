@@ -125,6 +125,8 @@ const std::vector<std::string>& commands()
         "conversations", "read_chat", "chat_members", "say", "send", "send_im", "send_group", "typing", "start_conference", "join_group_chat", "close_conversation",
         "nearby", "friends", "find_person", "profile", "outfit", "blocked", "give", "offer_teleport", "request_teleport", "offer_friendship", "end_friendship", "friend_rights", "block", "block_object", "unblock",
         "update_profile", "save_pick", "delete_pick",
+        "groups", "find_group", "group_info", "group_members", "group_roles", "group_notices", "read_notice", "take_notice_attachment", "send_notice", "group_options", "set_group_tag",
+        "leave_group", "invite_to_group", "join_group", "set_charter", "save_role", "delete_role",
     };
     return all;
 }

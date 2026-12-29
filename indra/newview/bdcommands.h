@@ -47,6 +47,7 @@ namespace BDCommands
     void forgetChat();
     std::vector<BDCommand> people();
     std::vector<BDCommand> profiles();
+    std::vector<BDCommand> groups();
     std::vector<BDCommand> objects();
     std::vector<BDCommand> building();
     std::vector<BDCommand> inventory();

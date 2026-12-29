@@ -26,6 +26,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "bdgroups.h"
 #include "llimprocessing.h"
 
 #include "llagent.h"
@@ -1591,6 +1592,8 @@ void LLIMProcessing::processNewMessage(LLUUID from_id,
             // Also send down the old path for now.
             if (IM_GROUP_NOTICE_REQUESTED == dialog)
             {
+                // Local change: a program on this computer may have asked for it
+                if (BDGroups::onNotice(group_id, agent_id, name, subj, mes, item_name, info)) return;
 
                 LLPanelGroup::showNotice(subj, mes, group_id, has_inventory, item_name, info);
             }

@@ -30,6 +30,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "bdgroups.h"
 #include "llpaneldirbrowser.h"
 
 // linden library includes
@@ -709,6 +710,8 @@ void LLPanelDirBrowser::processDirEventsReply(LLMessageSystem* msg, void**)
 // static
 void LLPanelDirBrowser::processDirGroupsReply(LLMessageSystem* msg, void**)
 {
+    if (BDGroups::onFound(msg)) return; // Local change: a program on this computer asked for it
+
     FSPanelSearchGroups::processSearchReply(msg, nullptr); // <FS:Ansariel> FS legacy search
 
     S32 i;

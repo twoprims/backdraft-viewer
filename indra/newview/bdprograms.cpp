@@ -27,6 +27,7 @@
 #include "bdprograms.h"
 
 #include "bdcommands.h"
+#include "bdgroups.h"
 #include "bdobjects.h"
 
 #include "llagent.h"
@@ -168,6 +169,7 @@ void BDPrograms::stop()
         mEvents.reset();
         mMessages.disconnect();
         BDCommands::forgetChat();
+        BDGroups::forget();
         BDObjects::forget();
         LLFile::remove(accessFile());
         LL_INFOS("Programs") << "Programs can no longer use the viewer" << LL_ENDL;
@@ -200,7 +202,7 @@ void BDPrograms::add(BDCommand command)
 
 void BDPrograms::addCommands()
 {
-    for (const auto& group : { BDCommands::status(mEvents), BDCommands::chat(), BDCommands::people(), BDCommands::profiles(), BDCommands::objects(), BDCommands::building(), BDCommands::uploading(), BDCommands::inventory(), BDCommands::filing(), BDCommands::wearing(),
+    for (const auto& group : { BDCommands::status(mEvents), BDCommands::chat(), BDCommands::people(), BDCommands::profiles(), BDCommands::groups(), BDCommands::objects(), BDCommands::building(), BDCommands::uploading(), BDCommands::inventory(), BDCommands::filing(), BDCommands::wearing(),
                                BDCommands::prompts([this](const std::string& type, BDPermission permission, const LLSD& data) { addEvent(type, permission, data); }), BDCommands::changes() })
     {
         for (const BDCommand& command : group) add(command);
