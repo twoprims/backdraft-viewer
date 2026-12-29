@@ -73,6 +73,8 @@ namespace BDObjects
     struct MayNotRead : BDError { using BDError::BDError; };
     /// The text of a script or notecard inside. Throws MayNotRead if the avatar may not, or another BDError if it didn't work.
     Text readText(const LLUUID& prim, const LLUUID& item);
+    /// The same for something in the inventory.
+    Text readInventoryText(const LLUUID& item);
     /// Differs once the item has changed.
     std::string stamp(const LLInventoryItem* item);
 

@@ -30,21 +30,39 @@
 
 #include "lluuid.h"
 
+class LLViewerInventoryItem;
+
 namespace BDCommands
 {
     std::vector<BDCommand> status(std::shared_ptr<BDEvents> events);
     std::vector<BDCommand> objects();
     std::vector<BDCommand> inventory();
+    std::vector<BDCommand> filing();
+    std::vector<BDCommand> wearing();
     using AddEvent = std::function<void(const std::string& type, BDPermission permission, const LLSD& data)>;
     std::vector<BDCommand> prompts(AddEvent add);
 
     /// By path or UUID. Throws a BDError.
     LLUUID findInventory(const std::string& wanted, bool folder);
+    /// An item or a folder, whichever is there.
+    LLUUID findEntry(const std::string& wanted);
+    std::string inventoryPath(const LLUUID& id);
+    void mayLookInInventory();
     /// Waits until the viewer knows what is in it. Throws a BDError.
     void loadInventory(const LLUUID& folder);
+    /// The same for the folders in it too.
+    void loadInventoryTree(const LLUUID& folder);
 
     /// Before doing anything after a wait: the person may have pressed Stop meanwhile. Throws a BDError.
     void mustBeOn();
+
+    // For what is in the inventory and in objects alike. Each throws a BDError if it can't be.
+    void checkName(const std::string& name);
+    void describe(LLViewerInventoryItem* item, const std::string& description);
+    /// By next_copy, next_modify and next_transfer. What isn't given stays.
+    void changeNextOwner(LLViewerInventoryItem* item, const LLSD& args);
+    /// Saves the text on this computer. Returns the file, which is there afterwards.
+    std::string backUp(const std::string& where, const LLViewerInventoryItem* item, const std::string& text);
 
     std::vector<BDCommand> changes();
     void stopChanges();

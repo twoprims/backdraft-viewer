@@ -125,30 +125,6 @@ bool confirmed(const LLUUID& prim, const std::function<bool()>& done)
     return false;
 }
 
-/// Saves the text on this computer. Returns the file. Throws a BDError if it isn't there afterwards.
-std::string backUp(const std::string& object, const LLViewerInventoryItem* item, const std::string& text)
-{
-    const LLDate date = LLDate::now();
-    std::string folder = gDirUtilp->getExpandedFilename(LL_PATH_PER_SL_ACCOUNT, "program_backups");
-    LLFile::mkdir(folder);
-    folder = gDirUtilp->add(folder, date.toLocalDateString("%Y-%m-%d"));
-    LLFile::mkdir(folder);
-    const std::string name = gDirUtilp->add(folder, BDRules::backupName(date.toLocalDateString("%H%M%S"), object, item->getName(), item->getUUID(), isScript(item)));
-    std::string file = name;
-    for (int i = 2; LLFile::exists(file) && i < 100; ++i) file = name.substr(0, name.size() - 4) + " " + std::to_string(i) + name.substr(name.size() - 4);
-    bool ok = !LLFile::exists(file);
-    if (ok)
-    {
-        llofstream out(file.c_str(), std::ios::out | std::ios::binary);
-        out << text;
-        out.close();
-        llstat info;
-        ok = !out.fail() && LLFile::stat(file, &info) == 0 && static_cast<size_t>(info.st_size) == text.size();
-    }
-    if (!ok) throw BDError("The old text couldn't be backed up on this computer, so nothing was changed.");
-    return file;
-}
-
 LLSD uploaded(const std::string& url, F32 seconds, const std::function<LLResourceUploadInfo::ptr_t(LLBufferedAssetUploadInfo::taskUploadFinish_f, LLBufferedAssetUploadInfo::uploadFailed_f)>& make)
 {
     if (url.empty()) throw BDError("This region can't save it.");
@@ -221,7 +197,7 @@ LLSD writeObjectText(const LLSD& args)
         else if (compile_for.empty()) compile_for = lua ? "luau" : "mono";
         else if (compile_for == "luau" && !lua) compile_for = "lsl-luau";
         const LLUUID experience = experienceOf(prim, id);
-        backup = backUp(objectName(prim), item, old.text);
+        backup = BDCommands::backUp(objectName(prim), item, old.text);
         BDObjects::refreshContents(prim); // so that mayWrite sees what somebody else has just saved
         const std::string url = mayWrite()->getRegion()->getCapability("UpdateScriptTask");
         const LLSD result = uploaded(url, 60.f, [&](auto finish, auto failed) { return std::make_shared<LLScriptAssetUpload>(prim, id, compile_for, running, experience, new_text, finish, failed); });
@@ -244,7 +220,7 @@ LLSD writeObjectText(const LLSD& args)
         std::ostringstream stream;
         notecard.exportStream(stream);
         if (new_text.size() > static_cast<size_t>(LLNotecard::MAX_SIZE)) throw BDError("That's too long for a notecard: at most " + std::to_string(static_cast<S32>(LLNotecard::MAX_SIZE)) + " bytes.");
-        backup = backUp(object, item, old.text);
+        backup = BDCommands::backUp(object, item, old.text);
         BDObjects::refreshContents(prim);
         const std::string url = mayWrite()->getRegion()->getCapability("UpdateNotecardTaskInventory");
         uploaded(url, 30.f, [&](auto finish, auto failed) { return std::make_shared<LLBufferedAssetUploadInfo>(prim, id, LLAssetType::AT_NOTECARD, stream.str(), finish, failed); });
@@ -309,47 +285,18 @@ LLSD setItemProperties(const LLSD& args)
     const bool texts = args.has("name") || args.has("description"), next = args.has("next_copy") || args.has("next_modify") || args.has("next_transfer");
     if (!texts && !next) throw BDError("Give a name, a description, or what the next owner may do.");
     Item changed = new LLViewerInventoryItem(item.get());
-    LLPermissions perm = item->getPermissions();
+    const LLPermissions& perm = item->getPermissions();
     if (texts)
     {
         if (!gAgent.allowOperation(PERM_MODIFY, perm, GP_OBJECT_MANIPULATE)) throw BDError("You may not modify " + quoted(item->getName()) + ".");
         if (args.has("name"))
         {
-            std::string name = args["name"].asString();
-            LLInventoryObject::correctInventoryName(name);
-            if (name.empty() || name != args["name"].asString()) throw BDError("Second Life doesn't take that name: at most 63 characters, no |, and no spaces around it.");
-            changed->rename(name);
+            BDCommands::checkName(args["name"].asString());
+            changed->rename(args["name"].asString());
         }
-        if (args.has("description"))
-        {
-            const std::string description = args["description"].asString();
-            if (description.size() > 127) throw BDError("The description is too long: at most 127 bytes.");
-            changed->setDescription(description);
-            if (changed->getDescription() != description) throw BDError("Second Life doesn't take that description: it can't have | or line breaks.");
-        }
+        if (args.has("description")) BDCommands::describe(changed, args["description"].asString());
     }
-    const U32 before = perm.getMaskNextOwner();
-    if (next)
-    {
-        if (perm.getOwner() != gAgent.getID()) throw BDError("Only for what you own.");
-        if (item->getType() == LLAssetType::AT_LANDMARK || item->getType() == LLAssetType::AT_CALLINGCARD) throw BDError("The next owner's permissions of a landmark or calling card can't change.");
-        auto wanted = [&](const char* key, U32 bit) { return args.has(key) ? args[key].asBoolean() : (before & bit) != 0; };
-        const BDRules::Next give{ wanted("next_copy", PERM_COPY), wanted("next_modify", PERM_MODIFY), wanted("next_transfer", PERM_TRANSFER) };
-        const U32 yours = perm.getMaskBase() & perm.getMaskOwner();
-        if (!(yours & PERM_TRANSFER)) throw BDError("You may not give " + quoted(item->getName()) + " away, so it has no next owner.");
-        if (auto no = BDRules::mayNotGive(give, { (yours & PERM_COPY) != 0, (yours & PERM_MODIFY) != 0, true })) throw BDError(*no);
-        const LLUUID me = gAgent.getID(), group = gAgent.getGroupID();
-        // Transfer first and last: one of copy and transfer has to be there all the time.
-        perm.setNextOwnerBits(me, group, true, PERM_TRANSFER);
-        perm.setNextOwnerBits(me, group, give.copy, PERM_COPY);
-        perm.setNextOwnerBits(me, group, give.modify, PERM_MODIFY);
-        perm.setNextOwnerBits(me, group, give.transfer, PERM_TRANSFER);
-        const U32 mask = perm.getMaskNextOwner();
-        if (((mask & PERM_COPY) != 0) != give.copy || ((mask & PERM_MODIFY) != 0) != give.modify || ((mask & PERM_TRANSFER) != 0) != give.transfer) throw BDError("Those permissions can't be set on " + quoted(item->getName()) + ".");
-        changed->setPermissions(perm);
-        // Objects only take the new permissions on when they are rezzed.
-        if (mask != before && item->getType() == LLAssetType::AT_OBJECT) changed->setFlags(changed->getFlags() | LLInventoryItemFlags::II_FLAGS_OBJECT_SLAM_PERM);
-    }
+    if (next) BDCommands::changeNextOwner(changed, args);
     changeable(prim)->updateInventory(changed, TASK_INVENTORY_ITEM_KEY, false);
 
     constexpr U32 SHOWN = PERM_COPY | PERM_MODIFY | PERM_TRANSFER;
@@ -453,6 +400,71 @@ LLSD copyFromObject(const LLSD& args)
     throw BDError("Second Life was asked, but " + quoted(name) + " isn't in the folder after 12 seconds. Look with list_folder before trying again.");
 }
 
+}
+
+std::string BDCommands::backUp(const std::string& object, const LLViewerInventoryItem* item, const std::string& text)
+{
+    const LLDate date = LLDate::now();
+    std::string folder = gDirUtilp->getExpandedFilename(LL_PATH_PER_SL_ACCOUNT, "program_backups");
+    LLFile::mkdir(folder);
+    folder = gDirUtilp->add(folder, date.toLocalDateString("%Y-%m-%d"));
+    LLFile::mkdir(folder);
+    const std::string name = gDirUtilp->add(folder, BDRules::backupName(date.toLocalDateString("%H%M%S"), object, item->getName(), item->getUUID(), isScript(item)));
+    std::string file = name;
+    for (int i = 2; LLFile::exists(file) && i < 100; ++i) file = name.substr(0, name.size() - 4) + " " + std::to_string(i) + name.substr(name.size() - 4);
+    bool ok = !LLFile::exists(file);
+    if (ok)
+    {
+        llofstream out(file.c_str(), std::ios::out | std::ios::binary);
+        out << text;
+        out.close();
+        llstat info;
+        ok = !out.fail() && LLFile::stat(file, &info) == 0 && static_cast<size_t>(info.st_size) == text.size();
+    }
+    if (!ok) throw BDError("The old text couldn't be backed up on this computer, so nothing was changed.");
+    return file;
+}
+
+void BDCommands::checkName(const std::string& wanted)
+{
+    std::string name = wanted;
+    LLInventoryObject::correctInventoryName(name);
+    if (name.empty() || name != wanted) throw BDError("Second Life doesn't take that name: at most 63 characters, no |, and no spaces around it.");
+}
+
+void BDCommands::describe(LLViewerInventoryItem* item, const std::string& description)
+{
+    if (description.size() > 127) throw BDError("The description is too long: at most 127 bytes.");
+    item->setDescription(description);
+    if (item->getDescription() != description) throw BDError("Second Life doesn't take that description: it can't have | or line breaks.");
+}
+
+void BDCommands::changeNextOwner(LLViewerInventoryItem* item, const LLSD& args)
+{
+    LLPermissions perm = item->getPermissions();
+    const U32 before = perm.getMaskNextOwner();
+    if (perm.getOwner() != gAgent.getID()) throw BDError("Only for what you own.");
+    if (item->getType() == LLAssetType::AT_LANDMARK || item->getType() == LLAssetType::AT_CALLINGCARD) throw BDError("The next owner's permissions of a landmark or calling card can't change.");
+    auto wanted = [&](const char* key, U32 bit) { return args.has(key) ? args[key].asBoolean() : (before & bit) != 0; };
+    const BDRules::Next give{ wanted("next_copy", PERM_COPY), wanted("next_modify", PERM_MODIFY), wanted("next_transfer", PERM_TRANSFER) };
+    const U32 yours = perm.getMaskBase() & perm.getMaskOwner();
+    if (!(yours & PERM_TRANSFER)) throw BDError("You may not give " + quoted(item->getName()) + " away, so it has no next owner.");
+    if (auto no = BDRules::mayNotGive(give, { (yours & PERM_COPY) != 0, (yours & PERM_MODIFY) != 0, true })) throw BDError(*no);
+    const LLUUID me = gAgent.getID(), group = gAgent.getGroupID();
+    // Transfer first and last: one of copy and transfer has to be there all the time.
+    perm.setNextOwnerBits(me, group, true, PERM_TRANSFER);
+    perm.setNextOwnerBits(me, group, give.copy, PERM_COPY);
+    perm.setNextOwnerBits(me, group, give.modify, PERM_MODIFY);
+    perm.setNextOwnerBits(me, group, give.transfer, PERM_TRANSFER);
+    const U32 mask = perm.getMaskNextOwner();
+    if (((mask & PERM_COPY) != 0) != give.copy || ((mask & PERM_MODIFY) != 0) != give.modify || ((mask & PERM_TRANSFER) != 0) != give.transfer) throw BDError("Those permissions can't be set on " + quoted(item->getName()) + ".");
+    item->setPermissions(perm);
+    // Objects only take the new permissions on when they are rezzed.
+    if (mask != before && item->getType() == LLAssetType::AT_OBJECT) item->setFlags(item->getFlags() | LLInventoryItemFlags::II_FLAGS_OBJECT_SLAM_PERM);
+}
+
+namespace
+{
 std::vector<BDDeletes::Item> stamped(const LLUUID& prim)
 {
     std::vector<BDDeletes::Item> all;
@@ -563,7 +575,7 @@ LLSD deleteFromObject(const LLSD& args, const BDContext& context)
                     if (may) item.backup = "couldn't be read";
                     continue;
                 }
-                backUp(name, found[i], text.text);
+                BDCommands::backUp(name, found[i], text.text);
                 item.backup = text.embedded.empty() ? "backed up" : "only its text is backed up";
             }
             const bool nothing_open = !deletes().open();

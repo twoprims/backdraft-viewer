@@ -30,6 +30,8 @@
 
 #include <tut/tut.hpp>
 
+#include <map>
+
 namespace
 {
 const LLUUID A("11111111-1111-4111-8111-111111111111"), B("22222222-2222-4222-8222-222222222222"), C("33333333-3333-4333-8333-333333333333");
@@ -160,5 +162,33 @@ template<> template<> void rules_test::test<10>()
     ensure_equals("paths", BDRules::backupName("143205", "..\\..", "../../x:y*\n", id, false), "143205 .._.. - .._.._x_y__ abcdef12.txt");
     ensure_equals("other letters", BDRules::backupName("143205", "", "caf\xC3\xA9", id, false), "143205 unnamed - caf__ abcdef12.txt");
     ensure("long", BDRules::backupName("143205", std::string(300, 'a'), std::string(300, 'b'), id, false).size() < 130);
+}
+
+template<> template<> void rules_test::test<11>()
+{
+    set_test_name("an attachment point by its name or number");
+    const std::map<S32, std::string> points{ { 5, "Left Hand" }, { 6, "Right Hand" }, { 31, "Center 2" }, { 34, "Top Left" }, { 36, "Bottom" } };
+    ensure_equals("name", BDRules::point(points, "Left Hand"), 5);
+    ensure_equals("other capitals and marks", BDRules::point(points, " left_hand "), 5);
+    ensure_equals("with HUD in front", BDRules::point(points, "HUD top left"), 34);
+    ensure_equals("number", BDRules::point(points, "31"), 31);
+    for (const char* no : { "", "hand", "7", "0", "-5", "5x", "99999999999999", "HUD" }) ensure_equals(std::string("no point ") + no, BDRules::point(points, no), 0);
+}
+
+template<> template<> void rules_test::test<12>()
+{
+    set_test_name("adds text on a line of its own");
+    ensure_equals("new line", BDRules::added("one", "two"), "one\ntwo");
+    ensure_equals("already there", BDRules::added("one\n", "two"), "one\ntwo");
+    ensure_equals("to nothing", BDRules::added("", "two"), "two");
+}
+
+template<> template<> void rules_test::test<13>()
+{
+    set_test_name("what came and went");
+    const std::vector<BDRules::Thing> before{ { A, "Hat" }, { B, "Shoes" } }, after{ { B, "Shoes" }, { C, "Cap" } };
+    const auto off = BDRules::missing(before, after), on = BDRules::missing(after, before);
+    ensure("came off", off.size() == 1 && off[0].id == A);
+    ensure("came on", on.size() == 1 && on[0].id == C);
 }
 }

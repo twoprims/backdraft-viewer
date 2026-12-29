@@ -27,6 +27,7 @@
 
 #include "lluuid.h"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -62,6 +63,15 @@ namespace BDRules
 
     /// Safe on every system, whatever the names hold. `time` is HHMMSS.
     std::string backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script);
+
+    /// The number of the attachment point that is meant by a name ("left hand", "HUD top left") or number. 0 if there is none.
+    S32 point(const std::map<S32, std::string>& points, const std::string& wanted);
+
+    /// The text with more at the end, on a line of its own.
+    std::string added(const std::string& text, const std::string& more);
+
+    /// What is in the first and not in the second.
+    std::vector<Thing> missing(const std::vector<Thing>& from, const std::vector<Thing>& in);
 }
 
 #endif // BD_RULES_H

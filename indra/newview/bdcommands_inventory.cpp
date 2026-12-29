@@ -76,13 +76,34 @@ void BDCommands::loadInventory(const LLUUID& folder)
     }
 }
 
-LLUUID BDCommands::findInventory(const std::string& wanted, bool folder)
+void BDCommands::loadInventoryTree(const LLUUID& folder)
+{
+    constexpr size_t MOST = 500;
+    std::vector<LLUUID> folders{ folder };
+    for (size_t i = 0; i < folders.size(); ++i)
+    {
+        if (folders.size() > MOST) throw BDError("That folder has more than " + std::to_string(MOST) + " folders in it. Take a part of it.");
+        loadInventory(folders[i]);
+        LLInventoryModel::cat_array_t* cats = nullptr;
+        LLInventoryModel::item_array_t* items = nullptr;
+        gInventory.getDirectDescendentsOf(folders[i], cats, items);
+        if (cats) for (const auto& cat : *cats) folders.push_back(cat->getUUID());
+    }
+}
+
+std::string BDCommands::inventoryPath(const LLUUID& id) { return pathOf(id); }
+void BDCommands::mayLookInInventory() { mayLook(); }
+
+namespace
+{
+LLUUID find(const std::string& wanted, bool items_too, bool folders_too)
 {
     mayLook();
+    const std::string kind = items_too && folders_too ? "item or folder" : items_too ? "item" : "folder";
     if (LLUUID::validate(wanted))
     {
         const LLUUID id(wanted);
-        if (folder ? !gInventory.getCategory(id) : !gInventory.getItem(id)) throw BDError(std::string("No inventory ") + (folder ? "folder" : "item") + " has the UUID " + wanted + ".");
+        if (!(items_too && gInventory.getItem(id)) && !(folders_too && gInventory.getCategory(id))) throw BDError("No inventory " + kind + " has the UUID " + wanted + ".");
         return id;
     }
     std::vector<std::string> parts;
@@ -95,7 +116,7 @@ LLUUID BDCommands::findInventory(const std::string& wanted, bool folder)
     size_t from = 0;
     if (!parts.empty() && parts[0] == "My Inventory") from = 1;
     else if (!parts.empty() && parts[0] == "Library") { from = 1; at = gInventory.getLibraryRootFolderID(); }
-    if (!folder && parts.size() <= from) throw BDError("\"" + wanted + "\" isn't an item. Give its path or its UUID.");
+    if (items_too && parts.size() <= from) throw BDError("\"" + wanted + "\" isn't an item. Give its path or its UUID.");
     for (size_t i = from; i < parts.size(); ++i)
     {
         BDCommands::loadInventory(at);
@@ -103,13 +124,17 @@ LLUUID BDCommands::findInventory(const std::string& wanted, bool folder)
         LLInventoryModel::item_array_t* items = nullptr;
         gInventory.getDirectDescendentsOf(at, cats, items);
         std::vector<BDRules::Thing> things;
-        const bool is_item = !folder && i + 1 == parts.size();
-        if (is_item && items) for (const auto& item : *items) things.push_back({ item->getUUID(), item->getName() });
-        if (!is_item && cats) for (const auto& cat : *cats) things.push_back({ cat->getUUID(), cat->getName() });
-        at = BDRules::pick(things, parts[i], is_item ? "item" : "folder");
+        const bool last = i + 1 == parts.size();
+        if (last && items_too && items) for (const auto& item : *items) things.push_back({ item->getUUID(), item->getName() });
+        if ((!last || folders_too) && cats) for (const auto& cat : *cats) things.push_back({ cat->getUUID(), cat->getName() });
+        at = BDRules::pick(things, parts[i], last ? kind : "folder");
     }
     return at;
 }
+}
+
+LLUUID BDCommands::findInventory(const std::string& wanted, bool folder) { return find(wanted, !folder, folder); }
+LLUUID BDCommands::findEntry(const std::string& wanted) { return find(wanted, true, true); }
 
 namespace
 {

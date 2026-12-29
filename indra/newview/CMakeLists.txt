@@ -97,10 +97,12 @@ set(viewer_SOURCE_FILES
     aoengine.cpp
     aoset.cpp
     bdcommands_changes.cpp
+    bdcommands_filing.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
     bdcommands_prompts.cpp
     bdcommands_status.cpp
+    bdcommands_wearing.cpp
     bdfloaterdelete.cpp
     bdfloaterprograms.cpp
     bdobjects.cpp

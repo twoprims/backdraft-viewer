@@ -166,3 +166,41 @@ std::string BDRules::backupName(const std::string& time, const std::string& obje
     };
     return time + " " + safe(object) + " - " + safe(item) + " " + id.asString().substr(0, 8) + (script ? ".lsl" : ".txt");
 }
+
+S32 BDRules::point(const std::map<S32, std::string>& points, const std::string& wanted)
+{
+    auto plain = [](std::string name)
+    {
+        std::replace(name.begin(), name.end(), '_', ' ');
+        LLStringUtil::trim(name);
+        LLStringUtil::toLower(name);
+        return name;
+    };
+    std::string name = plain(wanted);
+    if (!name.empty() && name.size() < 4 && std::all_of(name.begin(), name.end(), [](char c) { return c >= '0' && c <= '9'; }))
+    {
+        const S32 number = std::stoi(name);
+        return points.count(number) ? number : 0;
+    }
+    if (name.compare(0, 4, "hud ") == 0) name = name.substr(4);
+    for (const auto& [number, called] : points)
+    {
+        if (plain(called) == name) return number;
+    }
+    return 0;
+}
+
+std::string BDRules::added(const std::string& text, const std::string& more)
+{
+    return text + (text.empty() || text.back() == '\n' ? "" : "\n") + more;
+}
+
+std::vector<BDRules::Thing> BDRules::missing(const std::vector<Thing>& from, const std::vector<Thing>& in)
+{
+    std::vector<Thing> gone;
+    for (const Thing& thing : from)
+    {
+        if (std::none_of(in.begin(), in.end(), [&](const Thing& other) { return other.id == thing.id; })) gone.push_back(thing);
+    }
+    return gone;
+}

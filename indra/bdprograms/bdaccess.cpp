@@ -117,6 +117,7 @@ const std::vector<std::string>& commands()
     static const std::vector<std::string> all{
         "status", "events", "nearby_objects", "object_info", "object_contents", "read_object_text", "write_object_text", "set_script_running", "reset_script",
         "set_object_item_properties", "copy_to_object", "copy_from_object", "delete_from_object", "list_folder", "find_items", "pending", "answer", "touch_object",
+        "read_text", "write_notecard", "write_script", "make_folder", "make_item", "rename", "move", "copy", "link", "delete", "set_properties", "wearing", "wear", "take_off",
     };
     return all;
 }
