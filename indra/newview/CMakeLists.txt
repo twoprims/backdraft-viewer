@@ -103,6 +103,7 @@ set(viewer_SOURCE_FILES
     bdcommands_objects.cpp
     bdcommands_prompts.cpp
     bdcommands_status.cpp
+    bdcommands_uploading.cpp
     bdcommands_wearing.cpp
     bdfloaterdelete.cpp
     bdfloaterprograms.cpp

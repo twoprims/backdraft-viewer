@@ -18,6 +18,7 @@ set(bdprograms_SOURCE_FILES
     bdprotocol.cpp
     bdqueue.cpp
     bdrules.cpp
+    bdprepared.cpp
     bdwords.cpp
     )
 
@@ -32,6 +33,7 @@ set(bdprograms_HEADER_FILES
     bdprotocol.h
     bdqueue.h
     bdrules.h
+    bdprepared.h
     bdwords.h
     )
 
@@ -56,6 +58,7 @@ if (BD_TESTS)
       tests/bdprotocol_test.cpp
       tests/bdqueue_test.cpp
       tests/bdrules_test.cpp
+      tests/bdprepared_test.cpp
       tests/bdwords_test.cpp
       )
   set_target_properties(bdprograms_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}" FOLDER "Tests")

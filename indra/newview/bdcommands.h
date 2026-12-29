@@ -28,6 +28,8 @@
 #include "bddeletes.h"
 #include "bdevents.h"
 
+#include "llassettype.h"
+#include "llinventorytype.h"
 #include "lluuid.h"
 
 class LLViewerInventoryItem;
@@ -71,6 +73,12 @@ namespace BDCommands
     /// Whether a program may put things in this folder. Throws a BDError.
     void mayPutIn(const LLUUID& folder);
 
+    /// Makes an empty item and waits for it: its UUID. Throws a BDError.
+    LLUUID newItem(const LLUUID& folder, const std::string& name, const std::string& description, LLAssetType::EType asset, LLInventoryType::EType kind, U32 next_owner);
+    /// Saves an item's contents: Second Life's answer, with `asset`. Throws a BDError.
+    LLSD saveItem(const std::string& capability, const LLUUID& item, LLAssetType::EType asset, const std::string& contents);
+
+    std::vector<BDCommand> uploading();
     std::vector<BDCommand> changes();
     void stopChanges();
     // For the box that asks the person. Commands must not use these.

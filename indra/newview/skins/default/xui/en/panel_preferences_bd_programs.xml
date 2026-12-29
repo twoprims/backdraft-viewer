@@ -167,7 +167,7 @@
     <check_box
      follows="left|top"
      height="16"
-     label="Upload (not used yet)"
+     label="Upload files that another program prepared, only what is free"
      layout="topleft"
      left="20"
      name="allow_upload"

@@ -497,6 +497,19 @@ LLSD setProperties(const LLSD& args)
 
 void BDCommands::mayPutIn(const LLUUID& folder) { ::mayPutIn(folder); }
 
+LLUUID BDCommands::newItem(const LLUUID& folder, const std::string& name, const std::string& description, LLAssetType::EType asset, LLInventoryType::EType kind, U32 next_owner)
+{
+    return made("made it", [&](inventory_func_type done)
+    {
+        create_inventory_item(gAgent.getID(), gAgent.getSessionID(), folder, LLTransactionID::tnull, name, description, asset, kind, NO_INV_SUBTYPE, next_owner, new LLBoostFuncInventoryCallback(done));
+    });
+}
+
+LLSD BDCommands::saveItem(const std::string& capability, const LLUUID& item, LLAssetType::EType asset, const std::string& contents)
+{
+    return saved(capability, 30.f, [&](auto finish, auto failed) { return std::make_shared<LLBufferedAssetUploadInfo>(item, asset, contents, finish, failed); });
+}
+
 std::vector<BDCommand> BDCommands::filing()
 {
     auto make = [](const char* name, BDPermission permission, const char* description, std::vector<BDParam> params, LLSD (*run)(const LLSD&))

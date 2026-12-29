@@ -119,6 +119,7 @@ const std::vector<std::string>& commands()
         "set_object_item_properties", "copy_to_object", "copy_from_object", "delete_from_object", "list_folder", "find_items", "pending", "answer", "touch_object",
         "read_text", "write_notecard", "write_script", "make_folder", "make_item", "rename", "move", "copy", "link", "delete", "set_properties", "wearing", "wear", "take_off",
         "object_parts", "set_object_faces", "move_object", "edit_object", "rez_object", "take_object", "delete_object", "return_object", "link_objects", "unlink_object", "sit_on_object",
+        "upload",
     };
     return all;
 }
