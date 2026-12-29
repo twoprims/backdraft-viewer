@@ -92,7 +92,7 @@ BDCommand BDEvents::command(std::function<LLSD(const LLSD&, const BDContext&)> r
     BDCommand c;
     c.name = "events";
     c.permission = BDPermission::Read;
-    c.description = "What happened after event number `after`: prompts that need an answer, prompts that are gone, and local chat, as far as the token allows. "
+    c.description = "What happened after event number `after`: prompts that need an answer, prompts that are gone, and lines of chat (each with its conversation), as far as the token allows. "
                     "With `wait`, waits up to that many seconds for something new. Pass back the `next_after` and `run` it returns.";
     c.params = { { "after", "integer", "The event number to read after (0: everything kept, up to 500)." },
                  { "wait", "number", "Seconds to wait when there's nothing new yet (0 to 50; default 0)." },

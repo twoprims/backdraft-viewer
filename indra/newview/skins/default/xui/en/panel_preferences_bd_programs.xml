@@ -122,7 +122,7 @@
     <check_box
      follows="left|top"
      height="16"
-     label="Send chat (not used yet)"
+     label="Send chat and IMs, as you"
      layout="topleft"
      left="20"
      name="allow_send_chat"

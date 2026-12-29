@@ -98,6 +98,7 @@ set(viewer_SOURCE_FILES
     aoset.cpp
     bdcommands_building.cpp
     bdcommands_changes.cpp
+    bdcommands_chat.cpp
     bdcommands_filing.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
@@ -108,6 +109,7 @@ set(viewer_SOURCE_FILES
     bdfloaterdelete.cpp
     bdfloaterprograms.cpp
     bdobjects.cpp
+    bdpeople.cpp
     bdpanelprograms.cpp
     bdprograms.cpp
     chatbar_as_cmdline.cpp
@@ -996,6 +998,7 @@ set(viewer_HEADER_FILES
     bdfloaterdelete.h
     bdfloaterprograms.h
     bdobjects.h
+    bdpeople.h
     bdpanelprograms.h
     bdprograms.h
     chatbar_as_cmdline.h

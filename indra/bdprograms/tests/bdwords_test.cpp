@@ -101,6 +101,28 @@ template<> template<> void words_test::test<4>()
     for (const char* no : { "", "up", "0.5", "sideways 1", "up 1 2", "up x", "up 1km" }) ensure(std::string("no step: ") + no, !refusal([&] { BDWords::steps(no); }).empty());
 }
 
+template<> template<> void words_test::test<6>()
+{
+    set_test_name("names of people");
+    for (const char* name : { "Pixel Moonbeam", "pixel.moonbeam", " PIXEL  moonbeam ", "Pix the Great (pixel.moonbeam)" }) ensure_equals(name, BDWords::username(name), "pixel.moonbeam");
+    for (const char* name : { "Pixel", "pixel", "Pixel Resident", "pixel.resident" }) ensure_equals(name, BDWords::username(name), "pixel");
+    for (const char* no : { "", " ", "a b c", "a.b.c", ".", "a.", "()", "x;y" }) ensure_equals(std::string("no name: ") + no, BDWords::username(no), "");
+}
+
+template<> template<> void words_test::test<7>()
+{
+    set_test_name("keys of conversations");
+    const std::string id = "aaaaaaaa-0000-0000-0000-000000000001";
+    ensure("local", BDWords::conversation("local").kind == "local");
+    for (const char* kind : { "im", "group", "conf" })
+    {
+        const BDWords::Conversation c = BDWords::conversation(std::string(kind) + ":" + id);
+        ensure(kind, c.kind == kind && c.id.asString() == id);
+    }
+    for (const std::string& no : { std::string(), std::string("im"), std::string("im:x"), std::string("chat:") + id, id, std::string("im:00000000-0000-0000-0000-000000000000"), std::string("local:") + id })
+        ensure("no key: " + no, !refusal([&] { BDWords::conversation(no); }).empty());
+}
+
 template<> template<> void words_test::test<5>()
 {
     set_test_name("turns");

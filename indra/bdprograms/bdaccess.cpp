@@ -120,6 +120,7 @@ const std::vector<std::string>& commands()
         "read_text", "write_notecard", "write_script", "make_folder", "make_item", "rename", "move", "copy", "link", "delete", "set_properties", "wearing", "wear", "take_off",
         "object_parts", "set_object_faces", "move_object", "edit_object", "rez_object", "take_object", "delete_object", "return_object", "link_objects", "unlink_object", "sit_on_object",
         "upload",
+        "conversations", "read_chat", "chat_members", "say", "send", "send_im", "send_group", "typing", "start_conference", "join_group_chat", "close_conversation",
     };
     return all;
 }

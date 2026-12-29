@@ -79,6 +79,7 @@ private:
     std::string accessFile() const;
 
     std::unique_ptr<BDQueue> mQueue;
+    boost::signals2::scoped_connection mMessages;
     std::unique_ptr<BDProtocol> mProtocol;
     std::shared_ptr<BDEvents> mEvents;
     BDHttpServer mServer;

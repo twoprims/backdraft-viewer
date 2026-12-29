@@ -25,6 +25,7 @@
 #ifndef BD_WORDS_H
 #define BD_WORDS_H
 
+#include "lluuid.h"
 #include "stdtypes.h"
 
 #include <array>
@@ -51,6 +52,13 @@ namespace BDWords
     /// "left 90", "right 45", "around": axis u, straight up. "x 15": about its own axis x, y or z.
     struct Turn { char axis; F64 degrees; };
     Turn turn(const std::string& text);
+
+    /// "Pixel Moonbeam", "pixel.moonbeam" and "Pix (pixel.moonbeam)" are pixel.moonbeam; "Pixel", "Pixel Resident" are pixel. Empty: it can't be a name.
+    std::string username(const std::string& name);
+
+    /// "local", "im:UUID", "group:UUID" or "conf:UUID".
+    struct Conversation { std::string kind; LLUUID id; };
+    Conversation conversation(const std::string& key);
 }
 
 #endif // BD_WORDS_H

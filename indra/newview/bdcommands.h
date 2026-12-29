@@ -32,18 +32,24 @@
 #include "llinventorytype.h"
 #include "lluuid.h"
 
+class LLChat;
 class LLViewerInventoryItem;
 class LLViewerObject;
 
 namespace BDCommands
 {
+    using AddEvent = std::function<void(const std::string& type, BDPermission permission, const LLSD& data)>;
     std::vector<BDCommand> status(std::shared_ptr<BDEvents> events);
+    std::vector<BDCommand> chat();
+    /// Every line of local chat and of IMs, while programs may use the viewer. It is kept for read_chat, and becomes an event.
+    void heard(const LLChat& chat, const AddEvent& add);
+    void heardIM(const LLSD& message, const AddEvent& add);
+    void forgetChat();
     std::vector<BDCommand> objects();
     std::vector<BDCommand> building();
     std::vector<BDCommand> inventory();
     std::vector<BDCommand> filing();
     std::vector<BDCommand> wearing();
-    using AddEvent = std::function<void(const std::string& type, BDPermission permission, const LLSD& data)>;
     std::vector<BDCommand> prompts(AddEvent add);
 
     /// By path or UUID. Throws a BDError.

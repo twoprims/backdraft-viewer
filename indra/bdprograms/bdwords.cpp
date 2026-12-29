@@ -173,3 +173,31 @@ BDWords::Turn BDWords::turn(const std::string& text)
     }
     throw BDError("\"" + text + "\" doesn't say how to turn. Give \"left 90\", \"right 45\", \"around\" or \"x 15\".");
 }
+
+std::string BDWords::username(const std::string& name)
+{
+    std::string t = name;
+    LLStringUtil::trim(t);
+    if (!t.empty() && t.back() == ')') // a display name with the username behind it
+    {
+        const size_t open = t.rfind('(');
+        t = open == std::string::npos ? "" : t.substr(open + 1, t.size() - open - 2);
+    }
+    if (t.empty() || t.front() == '.' || t.back() == '.') return "";
+    const auto parts = words(t, ".");
+    if (parts.empty() || parts.size() > 2) return "";
+    for (const std::string& part : parts)
+    {
+        if (part.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_'") != std::string::npos) return "";
+    }
+    return parts.size() == 1 || parts[1] == "resident" ? parts[0] : parts[0] + "." + parts[1];
+}
+
+BDWords::Conversation BDWords::conversation(const std::string& key)
+{
+    if (key == "local") return { key, LLUUID::null };
+    const size_t colon = key.find(':');
+    const std::string kind = key.substr(0, colon), id = colon == std::string::npos ? "" : key.substr(colon + 1);
+    if ((kind != "im" && kind != "group" && kind != "conf") || !LLUUID::validate(id) || LLUUID(id).isNull()) throw BDError("\"" + key + "\" isn't a conversation. Its key is \"local\", or as `conversations` gives it: \"im:UUID\", \"group:UUID\", \"conf:UUID\".");
+    return { kind, LLUUID(id) };
+}
