@@ -183,6 +183,16 @@ template<> template<> void rules_test::test<12>()
     ensure_equals("to nothing", BDRules::added("", "two"), "two");
 }
 
+template<> template<> void rules_test::test<14>()
+{
+    set_test_name("who can hear the avatar");
+    ensure_equals("near", BDRules::hears(9.9f), "whisper");
+    ensure_equals("in the room", BDRules::hears(10.1f), "talk");
+    ensure_equals("at 20 m", BDRules::hears(20.f), "talk");
+    ensure_equals("farther", BDRules::hears(20.1f), "shout");
+    ensure_equals("too far", BDRules::hears(100.1f), "no");
+}
+
 template<> template<> void rules_test::test<13>()
 {
     set_test_name("what came and went");

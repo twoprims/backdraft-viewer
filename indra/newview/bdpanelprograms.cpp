@@ -73,9 +73,8 @@ void BDPanelPrograms::refreshState()
     const BDPermissions allowed = online ? programs.allowed() : BDPermissions();
     for (const BDAccess::Name& name : BDAccess::names())
     {
-        const bool later = name.permission == BDPermission::SendChat || name.permission == BDPermission::Upload; // nothing uses these yet
-        getChild<LLUICtrl>(boxName(name))->setEnabled(online && !later);
-        getChild<LLUICtrl>(boxName(name))->setValue(!later && allowed.count(name.permission) > 0);
+        getChild<LLUICtrl>(boxName(name))->setEnabled(online);
+        getChild<LLUICtrl>(boxName(name))->setValue(allowed.count(name.permission) > 0);
     }
     std::string state = "off";
     if (!online) state = "offline";

@@ -204,3 +204,5 @@ std::vector<BDRules::Thing> BDRules::missing(const std::vector<Thing>& from, con
     }
     return gone;
 }
+
+std::string BDRules::hears(F32 distance) { return distance <= 10.f ? "whisper" : distance <= 20.f ? "talk" : distance <= 100.f ? "shout" : "no"; }

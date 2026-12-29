@@ -99,13 +99,13 @@ template<> template<> void access_test::test<4>()
     ensure("same", BDAccess::fromText(BDAccess::toText(some)) == some);
     ensure("none", BDAccess::fromText("").empty());
     ensure("unknown ones are left out", BDAccess::fromText("read,everything, change ,") == some);
-    ensure_equals("each has a name", BDAccess::names().size(), size_t(8));
+    ensure_equals("each has a name", BDAccess::names().size(), size_t(10));
 }
 
 template<> template<> void access_test::test<5>()
 {
     set_test_name("only commands on the list can exist, and none of them can do what is never allowed");
-    ensure_equals("how many", BDAccess::commands().size(), size_t(55)); // change this when you add one on purpose
+    ensure_equals("how many", BDAccess::commands().size(), size_t(73)); // change this when you add one on purpose
     for (const std::string& name : BDAccess::commands())
     {
         for (const char* never : { "pay", "buy", "money", "debit", "setting", "menu", "key", "click", "press", "trash", "ui", "execute", "eval" })

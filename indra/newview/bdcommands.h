@@ -45,6 +45,8 @@ namespace BDCommands
     void heard(const LLChat& chat, const AddEvent& add);
     void heardIM(const LLSD& message, const AddEvent& add);
     void forgetChat();
+    std::vector<BDCommand> people();
+    std::vector<BDCommand> profiles();
     std::vector<BDCommand> objects();
     std::vector<BDCommand> building();
     std::vector<BDCommand> inventory();

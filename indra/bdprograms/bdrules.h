@@ -42,6 +42,9 @@ namespace BDRules
     /// The nearest first, within the radius, with this in the name (whatever the capitals).
     std::vector<Thing> nearest(std::vector<Thing> things, F32 radius, const std::string& part, size_t most);
 
+    /// How quietly the avatar can speak and still be heard this far away: whisper, talk, shout or no.
+    std::string hears(F32 distance);
+
     /// All the words of the query are in the name; or, with * or ?, the whole name fits it. Whatever the capitals.
     bool matches(const std::string& name, const std::string& query);
 

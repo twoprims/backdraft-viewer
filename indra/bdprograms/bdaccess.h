@@ -31,7 +31,7 @@
 #include <set>
 #include <vector>
 
-enum class BDPermission { Read, ReadChat, SendChat, Prompts, Move, SeeInventory, Change, Upload };
+enum class BDPermission { Read, ReadChat, SendChat, Prompts, Move, SeeInventory, Change, Upload, Social, Land };
 using BDPermissions = std::set<BDPermission>;
 
 namespace BDAccess

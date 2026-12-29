@@ -104,7 +104,7 @@
     <check_box
      follows="left|top"
      height="16"
-     label="Read what&apos;s nearby"
+     label="Read what&apos;s nearby, and your friends, groups and places"
      layout="topleft"
      left="20"
      name="allow_read"
@@ -172,5 +172,23 @@
      left="20"
      name="allow_upload"
      top="368"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Act towards people and groups, as you: profile, friends, giving things, notices"
+     layout="topleft"
+     left="20"
+     name="allow_social"
+     top="388"
+     width="480"/>
+    <check_box
+     follows="left|top"
+     height="16"
+     label="Manage land you may manage"
+     layout="topleft"
+     left="20"
+     name="allow_land"
+     top="408"
      width="480"/>
 </panel>

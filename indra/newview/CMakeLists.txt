@@ -102,6 +102,8 @@ set(viewer_SOURCE_FILES
     bdcommands_filing.cpp
     bdcommands_inventory.cpp
     bdcommands_objects.cpp
+    bdcommands_people.cpp
+    bdcommands_profiles.cpp
     bdcommands_prompts.cpp
     bdcommands_status.cpp
     bdcommands_uploading.cpp

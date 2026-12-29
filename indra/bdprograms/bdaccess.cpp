@@ -49,6 +49,8 @@ const std::vector<Name>& names()
         { BDPermission::SeeInventory, "inventory_read", "See inventory" },
         { BDPermission::Change, "inventory", "Change inventory and objects" },
         { BDPermission::Upload, "upload", "Upload" },
+        { BDPermission::Social, "social", "People and groups" },
+        { BDPermission::Land, "land", "Manage land" },
     };
     return all;
 }
@@ -121,6 +123,8 @@ const std::vector<std::string>& commands()
         "object_parts", "set_object_faces", "move_object", "edit_object", "rez_object", "take_object", "delete_object", "return_object", "link_objects", "unlink_object", "sit_on_object",
         "upload",
         "conversations", "read_chat", "chat_members", "say", "send", "send_im", "send_group", "typing", "start_conference", "join_group_chat", "close_conversation",
+        "nearby", "friends", "find_person", "profile", "outfit", "blocked", "give", "offer_teleport", "request_teleport", "offer_friendship", "end_friendship", "friend_rights", "block", "block_object", "unblock",
+        "update_profile", "save_pick", "delete_pick",
     };
     return all;
 }
