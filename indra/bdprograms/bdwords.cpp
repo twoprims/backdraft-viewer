@@ -201,3 +201,55 @@ BDWords::Conversation BDWords::conversation(const std::string& key)
     if ((kind != "im" && kind != "group" && kind != "conf") || !LLUUID::validate(id) || LLUUID(id).isNull()) throw BDError("\"" + key + "\" isn't a conversation. Its key is \"local\", or as `conversations` gives it: \"im:UUID\", \"group:UUID\", \"conf:UUID\".");
     return { kind, LLUUID(id) };
 }
+
+BDWords::Spot BDWords::spot(const std::string& text)
+{
+    std::istringstream stream(text);
+    std::vector<std::string> parts;
+    for (std::string part; stream >> part;) parts.push_back(part);
+    Spot spot;
+    if (parts.size() >= 3)
+    {
+        const auto x = number(parts[parts.size() - 3]), y = number(parts[parts.size() - 2]), z = number(parts.back());
+        if (x && y && z)
+        {
+            if (*x < 0.0 || *x > 256.0 || *y < 0.0 || *y > 256.0 || *z < 0.0 || *z > 4096.0) throw BDError("A spot in a region has x and y from 0 to 256, and z from 0 to 4096.");
+            spot.has_position = true;
+            spot.position = { *x, *y, *z };
+            parts.resize(parts.size() - 3);
+        }
+    }
+    for (const std::string& part : parts) spot.region += (spot.region.empty() ? "" : " ") + part;
+    if (spot.region.empty()) throw BDError("Give a region's name, with or without x y z: \"Da Boom 128 128 25\".");
+    return spot;
+}
+
+std::string BDWords::historyRegion(const std::string& title)
+{
+    std::string region = title;
+    const size_t open = region.rfind(" (");
+    if (open != std::string::npos && region.back() == ')' && threeOf(region.substr(open + 2, region.size() - open - 3))) region.resize(open);
+    const size_t comma = region.rfind(',');
+    if (comma != std::string::npos) region.erase(0, comma + 1);
+    LLStringUtil::trim(region);
+    // Second Life's region names have nothing else in them
+    for (const char c : region) if (!LLStringOps::isAlnum(c) && c != ' ' && c != '-' && c != '\'') return "";
+    return region;
+}
+
+std::optional<F32> BDWords::heading(const std::string& text, F32 now)
+{
+    static const std::map<std::string, F64> named{
+        { "n", 0 }, { "ne", 45 }, { "e", 90 }, { "se", 135 }, { "s", 180 }, { "sw", 225 }, { "w", 270 }, { "nw", 315 },
+        { "north", 0 }, { "northeast", 45 }, { "east", 90 }, { "southeast", 135 }, { "south", 180 }, { "southwest", 225 }, { "west", 270 }, { "northwest", 315 } };
+    static const std::map<std::string, F64> turns{ { "left", -90 }, { "right", 90 }, { "around", 180 } };
+    const auto parts = words(text);
+    if (parts.size() != 1) return std::nullopt;
+    F64 to = 0;
+    if (const auto it = named.find(parts[0]); it != named.end()) to = it->second;
+    else if (const auto turn = turns.find(parts[0]); turn != turns.end()) to = now + turn->second;
+    else if (const auto n = number(parts[0])) to = *n;
+    else return std::nullopt;
+    to = std::fmod(to, 360.0);
+    return static_cast<F32>(to < 0 ? to + 360.0 : to);
+}

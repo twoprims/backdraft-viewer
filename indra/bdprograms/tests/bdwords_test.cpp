@@ -123,6 +123,33 @@ template<> template<> void words_test::test<7>()
         ensure("no key: " + no, !refusal([&] { BDWords::conversation(no); }).empty());
 }
 
+template<> template<> void words_test::test<8>()
+{
+    set_test_name("spots in regions");
+    BDWords::Spot s = BDWords::spot(" Da Boom 128 30.5 25 ");
+    ensure("with a position", s.region == "Da Boom" && s.has_position && s.position == std::array<F64, 3>{ 128.0, 30.50, 25.0 });
+    s = BDWords::spot("Da Boom");
+    ensure("without", s.region == "Da Boom" && !s.has_position);
+    s = BDWords::spot("Area 51");
+    ensure("a number in its name", s.region == "Area 51" && !s.has_position);
+    s = BDWords::spot("Area 51 1 2 3");
+    ensure("both", s.region == "Area 51" && s.has_position && s.position == std::array<F64, 3>{ 1.0, 2.0, 3.0 });
+    for (const char* no : { "", "  ", "1 2 3", "Da Boom 300 1 1", "Da Boom -1 1 1", "Da Boom 1 1 9999" }) ensure(std::string("no spot: ") + no, !refusal([&] { BDWords::spot(no); }).empty());
+    ensure_equals("history", BDWords::historyRegion("Shop, big one, Da Boom"), "Da Boom");
+    ensure_equals("history without a parcel", BDWords::historyRegion("Area 51"), "Area 51");
+    ensure_equals("history with coordinates", BDWords::historyRegion("Shop, Da Boom (10, 20, 30)"), "Da Boom");
+    for (const char* no : { "", "Shop, ", "(Hidden region)", "Shop, (Hidden region)" }) ensure(std::string("not history: ") + no, BDWords::historyRegion(no).empty());
+}
+
+template<> template<> void words_test::test<9>()
+{
+    set_test_name("ways to face");
+    const auto is = [](const char* text, F32 now, F32 wanted) { const auto h = BDWords::heading(text, now); ensure(text, h && fabsf(*h - wanted) < 0.01f); };
+    is("n", 50.f, 0.f); is("NE", 50.f, 45.f); is("southwest", 50.f, 225.f); is("West", 0.f, 270.f); is("90", 0.f, 90.f); is("-90", 0.f, 270.f); is("360", 5.f, 0.f);
+    is("left", 0.f, 270.f); is("right", 350.f, 80.f); is("around", 200.f, 20.f);
+    for (const char* no : { "", "Pixel", "9x", "nan", "north pole" }) ensure(std::string("no way: ") + no, !BDWords::heading(no, 0.f));
+}
+
 template<> template<> void words_test::test<5>()
 {
     set_test_name("turns");

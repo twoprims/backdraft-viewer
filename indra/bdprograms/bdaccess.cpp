@@ -127,6 +127,8 @@ const std::vector<std::string>& commands()
         "update_profile", "save_pick", "delete_pick",
         "groups", "find_group", "group_info", "group_members", "group_roles", "group_notices", "read_notice", "take_notice_attachment", "send_notice", "group_options", "set_group_tag",
         "leave_group", "invite_to_group", "join_group", "set_charter", "save_role", "delete_role",
+        "teleport", "stand", "face", "walk", "gestures", "run_gesture", "set_gesture", "play_animation", "stop_animation",
+        "find_place", "place", "places", "parcel", "set_home", "make_landmark",
     };
     return all;
 }

@@ -29,6 +29,7 @@
 #include "stdtypes.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,15 @@ namespace BDWords
 
     /// "Pixel Moonbeam", "pixel.moonbeam" and "Pix (pixel.moonbeam)" are pixel.moonbeam; "Pixel", "Pixel Resident" are pixel. Empty: it can't be a name.
     std::string username(const std::string& name);
+
+    /// "Schplitz 128 128 25" and "Schplitz" are a region, with a spot in it if it is given.
+    struct Spot { std::string region; bool has_position = false; std::array<F64, 3> position{}; };
+    Spot spot(const std::string& text);
+    /// The region in "Parcel, with commas, Region", as the viewer's teleport history has it. Empty: it doesn't say, or RLV hid it.
+    std::string historyRegion(const std::string& title);
+
+    /// Degrees on the compass (0 north, 90 east) for "n", "southwest", "270", "left", "right", "around", from the way the avatar faces now.
+    std::optional<F32> heading(const std::string& text, F32 now);
 
     /// "local", "im:UUID", "group:UUID" or "conf:UUID".
     struct Conversation { std::string kind; LLUUID id; };

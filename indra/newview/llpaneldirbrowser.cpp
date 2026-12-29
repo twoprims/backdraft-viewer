@@ -31,6 +31,7 @@
 #include "llviewerprecompiledheaders.h"
 
 #include "bdgroups.h"
+#include "bdplaces.h"
 #include "llpaneldirbrowser.h"
 
 // linden library includes
@@ -500,6 +501,8 @@ void LLPanelDirBrowser::processDirPeopleReply(LLMessageSystem *msg, void**)
 
 void LLPanelDirBrowser::processDirPlacesReply(LLMessageSystem* msg, void**)
 {
+    if (BDPlaces::onFound(msg)) return; // Local change: a program on this computer asked for it
+
     FSPanelSearchPlaces::processSearchReply(msg, nullptr); // <FS:Ansariel> FS legacy search
 
     LLUUID  agent_id;

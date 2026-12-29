@@ -27,6 +27,7 @@
 #include "bdgroups.h"
 
 #include "bdcommand.h"
+#include "bdwait.h"
 
 #include "llagent.h"
 #include "llcachename.h"
@@ -44,17 +45,6 @@ std::map<LLUUID, BDGroups::Listed> sListed;
 BDGroups::Notice* sWanted = nullptr; // lives in the coroutine that waits for it
 bool sNoticeHere = false;
 
-template <typename Ready> bool waitFor(F32 seconds, Ready ready)
-{
-    const F64 end = LLTimer::getTotalSeconds() + seconds;
-    while (!ready())
-    {
-        if (LLTimer::getTotalSeconds() > end) return false;
-        llcoro::suspendUntilTimeout(0.1f);
-    }
-    return true;
-}
-
 struct Watcher : LLGroupMgrObserver
 {
     Watcher(const LLUUID& group, LLGroupChange what) : LLGroupMgrObserver(group), mWhat(what) { LLGroupMgr::getInstance()->addObserver(this); }
@@ -71,7 +61,7 @@ LLGroupMgrGroupData* BDGroups::fetch(const LLUUID& group, LLGroupChange what, F3
     LLGroupMgr& groups = *LLGroupMgr::getInstance();
     Watcher watcher(group, what);
     F64 asked = 0;
-    const bool there = waitFor(seconds, [&]
+    const bool there = bdWaitFor(seconds, [&]
     {
         const F64 now = LLTimer::getTotalSeconds();
         if (now - asked > 5.0) // one request may be dropped while another is on its way
@@ -116,8 +106,8 @@ std::vector<BDGroups::Found> BDGroups::search(const std::string& words, size_t m
     msg->addS32("QueryStart", 0);
     gAgent.sendReliableMessage();
 
-    if (!waitFor(15.f, [&] { return search.heard > 0; })) throw BDError("Second Life didn't answer the search. Try again.");
-    waitFor(5.f, [&] { return LLTimer::getTotalSeconds() - search.heard > 1.0; }); // more may follow
+    if (!bdWaitFor(15.f, [&] { return search.heard > 0; })) throw BDError("Second Life didn't answer the search. Try again.");
+    bdWaitFor(5.f, [&] { return LLTimer::getTotalSeconds() - search.heard > 1.0; }); // more may follow
     *more = search.found.size() > most;
     if (*more) search.found.resize(most);
     return search.found;
@@ -153,8 +143,8 @@ std::vector<BDGroups::Listed> BDGroups::notices(const LLUUID& group)
     msg->nextBlock("Data");
     msg->addUUID("GroupID", group);
     gAgent.sendReliableMessage();
-    if (!waitFor(15.f, [&] { return sListHeard[group] >= asked; })) throw BDError("Second Life didn't answer about the notices. Try again.");
-    waitFor(4.f, [&] { return LLTimer::getTotalSeconds() - sListHeard[group] > 0.7; }); // more may follow
+    if (!bdWaitFor(15.f, [&] { return sListHeard[group] >= asked; })) throw BDError("Second Life didn't answer about the notices. Try again.");
+    bdWaitFor(4.f, [&] { return LLTimer::getTotalSeconds() - sListHeard[group] > 0.7; }); // more may follow
     std::vector<Listed> list;
     for (const auto& [id, one] : sListed) if (one.group == group) list.push_back(one);
     std::sort(list.begin(), list.end(), [](const Listed& a, const Listed& b) { return a.time > b.time; });
@@ -190,7 +180,7 @@ BDGroups::Notice BDGroups::notice(const LLUUID& id)
     if (it == sListed.end()) throw BDError("No such notice is known. Ask group_notices first.");
     Notice wanted;
     wanted.listed = it->second;
-    if (!waitFor(20.f, [] { return !sWanted; })) throw BDError("Another notice is being read. Try again.");
+    if (!bdWaitFor(20.f, [] { return !sWanted; })) throw BDError("Another notice is being read. Try again.");
     struct Turn { Turn(Notice* n) { sWanted = n; sNoticeHere = false; } ~Turn() { sWanted = nullptr; } } turn(&wanted);
     LLMessageSystem* msg = gMessageSystem;
     msg->newMessage("GroupNoticeRequest");
@@ -200,7 +190,7 @@ BDGroups::Notice BDGroups::notice(const LLUUID& id)
     msg->nextBlock("Data");
     msg->addUUID("GroupNoticeID", id);
     gAgent.sendReliableMessage();
-    if (!waitFor(15.f, [] { return sNoticeHere; })) throw BDError("Second Life didn't answer about that notice. Try again.");
+    if (!bdWaitFor(15.f, [] { return sNoticeHere; })) throw BDError("Second Life didn't answer about that notice. Try again.");
     return wanted;
 }
 

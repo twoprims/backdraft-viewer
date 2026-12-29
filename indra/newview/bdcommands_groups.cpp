@@ -29,6 +29,7 @@
 #include "bdgroups.h"
 #include "bdpeople.h"
 #include "bdrules.h"
+#include "bdwait.h"
 
 #include "llagent.h"
 #include "llassettype.h"
@@ -70,16 +71,6 @@ LLUUID myGroup(const LLSD& args) { return BDPeople::myGroup(args["group"].asStri
 void need(const LLUUID& group, U64 power, const std::string& what)
 {
     if (!gAgent.hasPowerInGroup(group, power)) throw BDError("The avatar's roles in that group don't allow " + what + ".");
-}
-
-template <typename Ready> bool waitFor(F32 seconds, Ready ready)
-{
-    for (F32 waited = 0.f; !ready(); waited += 0.25f)
-    {
-        if (waited >= seconds) return false;
-        llcoro::suspendUntilTimeout(0.25f);
-    }
-    return true;
 }
 
 LLSD groups()
@@ -254,7 +245,7 @@ LLSD takeNoticeAttachment(const LLSD& args)
     n.offer->mFolderID = folder;
     n.offer->send_auto_receive_response();
     std::string path;
-    waitFor(15.f, [&]
+    bdWaitFor(15.f, [&]
     {
         for (const LLUUID& id : itemsIn(folder)) if (!before.count(id)) path = BDCommands::inventoryPath(id);
         return !path.empty();
@@ -329,7 +320,7 @@ LLSD setGroupTag(const LLSD& args)
     if (!RlvActions::canChangeActiveGroup()) throw BDError("RLV doesn't allow changing the group tag.");
     if (args.has("title")) LLGroupMgr::getInstance()->sendGroupTitleUpdate(id, role);
     if (gAgent.getGroupID() != id) LLGroupActions::activate(id);
-    if (!waitFor(8.f, [&] { return gAgent.getGroupID() == id; })) throw BDError("Second Life hasn't confirmed the tag. Look at `groups`.");
+    if (!bdWaitFor(8.f, [&] { return gAgent.getGroupID() == id; })) throw BDError("Second Life hasn't confirmed the tag. Look at `groups`.");
     return LLSD().with("said", none ? "wears no group tag" : "wears the tag of " + title);
 }
 
@@ -355,7 +346,7 @@ LLSD leaveGroup(const LLSD& args)
     msg->nextBlockFast(_PREHASH_GroupData);
     msg->addUUIDFast(_PREHASH_GroupID, id);
     gAgent.sendReliableMessage();
-    if (!waitFor(15.f, [&] { return !gAgent.isInGroup(id); })) throw BDError("Second Life hasn't confirmed it. Look at `groups`.");
+    if (!bdWaitFor(15.f, [&] { return !gAgent.isInGroup(id); })) throw BDError("Second Life hasn't confirmed it. Look at `groups`.");
     return LLSD().with("said", "left " + name);
 }
 
@@ -372,7 +363,7 @@ LLSD joinGroup(const LLSD& args)
     if (g->mMembershipFee != 0) throw BDError(name + " asks L$" + std::to_string(g->mMembershipFee) + " to join. Programs never pay: the person can join by hand.");
     BDCommands::mustBeOn();
     LLGroupMgr::sendGroupMemberJoin(id);
-    if (!waitFor(15.f, [&] { return gAgent.isInGroup(id); })) throw BDError("Second Life hasn't confirmed it. Look at `groups`.");
+    if (!bdWaitFor(15.f, [&] { return gAgent.isInGroup(id); })) throw BDError("Second Life hasn't confirmed it. Look at `groups`.");
     return LLSD().with("chat", "group:" + id.asString()).with("said", "joined " + name);
 }
 
