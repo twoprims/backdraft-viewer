@@ -122,6 +122,10 @@ bool is_only_cats_selected(const uuid_vec_t& selected_uuids);
 bool is_only_items_selected(const uuid_vec_t& selected_uuids);
 std::string get_category_path(LLUUID cat_id);
 
+// Local change: copy the asset UUIDs of several items at once.
+// Copies a "name = UUID" line for each, sorted by name.
+void copy_asset_uuids_to_clipboard(const uuid_vec_t& item_ids);
+
 bool can_move_to_outfit(LLInventoryItem* inv_item, bool move_is_into_current_outfit);
 bool can_move_to_landmarks(LLInventoryItem* inv_item);
 bool can_move_to_my_outfits_as_outfit(LLInventoryModel* model, LLInventoryCategory* inv_cat, U32 wear_limit);

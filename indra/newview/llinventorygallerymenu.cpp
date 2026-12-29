@@ -174,6 +174,11 @@ void LLInventoryGalleryContextMenu::doToSelected(const LLSD& userdata)
             }
         }
     }
+    // Local change: copy the asset UUIDs of several items at once.
+    else if ("copy_uuid" == action && mUUIDs.size() > 1)
+    {
+        copy_asset_uuids_to_clipboard(mUUIDs);
+    }
     else if ("copy_uuid" == action)
     {
         LLViewerInventoryItem* item = gInventory.getItem(mUUIDs.front());

@@ -998,8 +998,10 @@ void LLInvFVBridge::getClipboardEntries(bool show_asset_id,
                     is_asset_knowable = LLAssetType::lookupIsAssetIDKnowable(inv_item->getType());
                 }
                 if ( !is_asset_knowable // disable menu item for Inventory items with unknown asset. EXT-5308
-                     || (! ( isItemPermissive() || gAgent.isGodlike() ) )
-                     || (flags & FIRST_SELECTED_ITEM) == 0)
+                     // Local change: copy the asset UUIDs of several items at once.
+                     //|| (! ( isItemPermissive() || gAgent.isGodlike() ) )
+                     //|| (flags & FIRST_SELECTED_ITEM) == 0)
+                     || (! ( isItemPermissive() || gAgent.isGodlike() ) ))
                 {
                     disabled_items.push_back(std::string("Copy Asset UUID"));
                 }

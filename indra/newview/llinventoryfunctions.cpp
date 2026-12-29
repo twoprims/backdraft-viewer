@@ -3470,6 +3470,40 @@ void LLOpenFoldersWithSelection::doFolder(LLFolderViewFolder* folder)
     }
 }
 
+// Local change: copy the asset UUIDs of several items at once.
+void copy_asset_uuids_to_clipboard(const uuid_vec_t& item_ids)
+{
+    std::vector<std::pair<std::string, std::string>> rows;
+    for (const LLUUID& id : item_ids)
+    {
+        if (const LLViewerInventoryItem* item = gInventory.getItem(id))
+        {
+            LLUUID asset_id;
+            if (LLAssetType::lookupIsAssetIDKnowable(item->getType()))
+            {
+                asset_id = item->getProtectedAssetUUID(); // null without full permissions
+            }
+            rows.emplace_back(item->getName(), asset_id.notNull() ? asset_id.asString() : std::string("(not available)"));
+        }
+    }
+    if (rows.empty())
+    {
+        return;
+    }
+
+    std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b)
+    {
+        return LLStringUtil::compareDict(a.first, b.first) < 0;
+    });
+
+    std::string text;
+    for (const auto& [name, asset] : rows)
+    {
+        text += name + " = " + asset + "\n";
+    }
+    gViewerWindow->getWindow()->copyTextToClipboard(utf8str_to_wstring(text));
+}
+
 // Callback for doToSelected if DAMA required...
 void LLInventoryAction::callback_doToSelected(const LLSD& notification, const LLSD& response, class LLInventoryModel* model, class LLFolderView* root, const std::string& action)
 {
@@ -4096,6 +4130,11 @@ void LLInventoryAction::doToSelected(LLInventoryModel* model, LLFolderView* root
         LLPreviewTexture::saveMultiple(ids);
     }
     // </FS:Ansariel>
+    // Local change: copy the asset UUIDs of several items at once.
+    else if (action == "copy_uuid" && ids.size() > 1)
+    {
+        copy_asset_uuids_to_clipboard(ids);
+    }
     else
     {
         std::set<LLFolderViewItem*>::iterator set_iter;
