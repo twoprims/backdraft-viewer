@@ -66,6 +66,9 @@ public:
     void log(const std::string& program, const std::string& command, bool ok, const std::string& text);
 
     void addEvent(const std::string& type, BDPermission permission, const LLSD& data);
+    S32 lastEvent() const { return mEvents ? mEvents->last() : 0; }
+    /// What Second Life itself said after that event.
+    std::vector<std::string> alertsAfter(S32 event) const { return mEvents ? mEvents->texts("alert", event) : std::vector<std::string>(); }
     /// What Second Life itself tells the person. From the viewer's message handler.
     static void onAlert(const std::string& text);
 

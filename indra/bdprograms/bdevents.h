@@ -28,6 +28,8 @@
 #include "bdcommand.h"
 
 #include <deque>
+#include <string>
+#include <vector>
 
 class BDEvents
 {
@@ -40,6 +42,9 @@ public:
     /// Only programs with this permission get to see it.
     void add(const std::string& type, BDPermission permission, LLSD data);
     S32 last() const { return mLast; }
+
+    /// What the events of one type said after this number, oldest first. For the viewer itself: no permission is asked.
+    std::vector<std::string> texts(const std::string& type, S32 after) const;
 
     /// The events command. sleep waits that many seconds and returns, in the viewer without stopping it.
     LLSD read(const LLSD& args, const BDContext& context, const std::function<void(F32)>& sleep) const;

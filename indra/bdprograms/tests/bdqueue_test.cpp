@@ -268,4 +268,17 @@ template<> template<> void events_test::test<4>()
     ensure("another run", a["restarted"].asBoolean() && a["events"].size() > 1);
     ensure("this run", !read(LLSD().with("after", 599).with("run", a["run"]))["restarted"].asBoolean());
 }
+
+template<> template<> void events_test::test<5>()
+{
+    set_test_name("the texts of one type since a number");
+    events.add("alert", BDPermission::Read, LLSD().with("text", "old"));
+    const S32 before = events.last();
+    events.add("chat", BDPermission::ReadChat, LLSD().with("text", "private"));
+    events.add("alert", BDPermission::Read, LLSD().with("text", "one"));
+    events.add("alert", BDPermission::Read, LLSD().with("text", "two"));
+    const std::vector<std::string> texts = events.texts("alert", before);
+    ensure("those two", texts == std::vector<std::string>{ "one", "two" });
+    ensure("none yet", events.texts("alert", events.last()).empty());
+}
 }

@@ -120,7 +120,7 @@ const std::vector<std::string>& commands()
         "status", "events", "nearby_objects", "object_info", "object_contents", "read_object_text", "write_object_text", "set_script_running", "reset_script",
         "set_object_item_properties", "copy_to_object", "copy_from_object", "delete_from_object", "list_folder", "find_items", "pending", "answer", "touch_object",
         "read_text", "write_notecard", "write_script", "make_folder", "make_item", "rename", "move", "copy", "link", "delete", "set_properties", "wearing", "wear", "take_off",
-        "object_parts", "set_object_faces", "move_object", "edit_object", "rez_object", "take_object", "delete_object", "return_object", "link_objects", "unlink_object", "sit_on_object",
+        "object_parts", "set_object_faces", "move_object", "edit_object", "make_box", "rez_object", "take_object", "delete_object", "return_object", "link_objects", "unlink_object", "sit_on_object",
         "upload",
         "conversations", "read_chat", "chat_members", "say", "send", "send_im", "send_group", "typing", "start_conference", "join_group_chat", "close_conversation",
         "nearby", "friends", "find_person", "profile", "outfit", "blocked", "give", "offer_teleport", "request_teleport", "offer_friendship", "end_friendship", "friend_rights", "block", "block_object", "unblock",

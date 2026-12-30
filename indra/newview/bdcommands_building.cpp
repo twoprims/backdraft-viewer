@@ -27,6 +27,8 @@
 #include "bdcommands.h"
 
 #include "bdobjects.h"
+#include "bdprograms.h"
+#include "bdrules.h"
 #include "bdwords.h"
 
 #include "fscommon.h"
@@ -46,7 +48,9 @@
 #include "llviewerobjectlist.h"
 #include "llviewerparcelmgr.h"
 #include "llviewerregion.h"
+#include "llvolumemessage.h"
 #include "llvoavatarself.h"
+#include "material_codes.h"
 #include "message.h"
 #include "rlvactions.h"
 #include "rlvcommon.h"
@@ -669,6 +673,64 @@ LLSD setObjectFaces(const LLSD& args)
 
 // ------------------------------------------------------------ rezzing, taking and linking
 
+void mayRez()
+{
+    if (!isAgentAvatarValid() || !gAgent.getRegion()) throw BDError("The avatar isn't there yet.");
+    if (RlvActions::isRlvEnabled() && (gRlvHandler.hasBehaviour(RLV_BHVR_REZ) || gRlvHandler.hasBehaviour(RLV_BHVR_INTERACT))) throw BDError("RLV doesn't allow rezzing now.");
+}
+
+/// Where it is to appear: `position`, or 2 m in front of the avatar.
+LLVector3 rezPlace(const LLSD& args)
+{
+    const LLVector3 at = args.has("position") ? vector(args, "position") : gAgent.getPositionAgent() + facing() * 2.f;
+    const F32 width = gAgent.getRegion()->getWidth();
+    if (at.mV[VX] < 0 || at.mV[VY] < 0 || at.mV[VX] > width || at.mV[VY] > width || at.mV[VZ] < 0 || at.mV[VZ] > 4096.f) throw BDError("That place is outside this region.");
+    return at;
+}
+
+/// What stands around now, and the newest event: to know what is new after asking for something.
+struct Before
+{
+    std::set<LLUUID> things;
+    S32 event = BDPrograms::instance().lastEvent();
+    Before() { for (const BDRules::Thing& thing : BDObjects::around()) things.insert(thing.id); }
+};
+
+/// The avatar's own object that is new there, once the region shows it. Throws a BDError with what Second Life says about it.
+LLUUID appeared(const Before& before, const LLVector3& at, const std::string& name, bool any_name, const std::string& if_not)
+{
+    LLUUID fresh;
+    std::string refusal;
+    soon(15.0, [&]
+    {
+        Ids maybe;
+        for (const BDRules::Thing& thing : BDObjects::around())
+        {
+            LLViewerObject* object = gObjectList.findObject(thing.id);
+            if (!before.things.count(thing.id) && object && !object->isAttachment() && object->permYouOwner() && dist_vec(object->getPositionAgent(), at) < 20.f) maybe.push_back(thing.id);
+        }
+        if (!maybe.empty())
+        {
+            BDObjects::ask(maybe, 3.f);
+            for (const LLUUID& one : maybe)
+            {
+                const BDObjects::Properties* p = BDObjects::properties(one);
+                if (p && (p->name == name || any_name)) { fresh = one; return true; }
+            }
+        }
+        for (const std::string& alert : BDPrograms::instance().alertsAfter(before.event))
+        {
+            if (BDRules::refusesRez(alert)) { refusal = alert; return true; }
+        }
+        return false;
+    });
+    if (fresh.notNull()) return fresh;
+    if (!refusal.empty()) throw BDError("Second Life refused: " + refusal + if_not);
+    std::string said;
+    for (const std::string& alert : BDPrograms::instance().alertsAfter(before.event)) said += " " + alert;
+    throw BDError("Second Life was asked, but " + quoted(name) + " isn't there after 15 seconds." + (said.empty() ? " The land may not allow it, or be full." : " It said meanwhile:" + said) + if_not);
+}
+
 LLSD rezObject(const LLSD& args)
 {
     LLUUID id = BDCommands::findInventory(args["item"].asString(), false);
@@ -680,27 +742,24 @@ LLSD rezObject(const LLSD& args)
     if (!item->isFinished()) throw BDError("Second Life hasn't sent all about " + quoted(name) + " yet. Try again.");
     if (!gInventory.isObjectDescendentOf(id, gInventory.getRootFolderID())) throw BDError(quoted(name) + " is in the Library. Copy it first.");
     if (gInventory.isObjectDescendentOf(id, gInventory.findCategoryUUIDForType(LLFolderType::FT_TRASH))) throw BDError(quoted(name) + " is in the Trash.");
-    if (!isAgentAvatarValid() || !gAgent.getRegion()) throw BDError("The avatar isn't there yet.");
+    mayRez();
     if (gAgentAvatarp->isWearingAttachment(id)) throw BDError(quoted(name) + " is worn. It has to come off first.");
-    if (RlvActions::isRlvEnabled() && (gRlvHandler.hasBehaviour(RLV_BHVR_REZ) || gRlvHandler.hasBehaviour(RLV_BHVR_INTERACT))) throw BDError("RLV doesn't allow rezzing now.");
     const bool moves = BDRules::moves(name, item->getPermissions().allowCopyBy(gAgent.getID()), true, args["allow_move"].asBoolean());
     LLViewerRegion* region = gAgent.getRegion();
-    const LLVector3 here = gAgent.getPositionAgent(), at = args.has("position") ? vector(args, "position") : here + facing() * 2.f;
-    const F32 width = region->getWidth();
-    if (at.mV[VX] < 0 || at.mV[VY] < 0 || at.mV[VX] > width || at.mV[VY] > width || at.mV[VZ] < 0 || at.mV[VZ] > 4096.f) throw BDError("That place is outside this region.");
+    const LLVector3 at = rezPlace(args);
     LLQuaternion turned;
     if (args.has("rotation")) turned = rotation(args, "rotation");
 
-    std::set<LLUUID> before;
-    for (const BDRules::Thing& thing : BDObjects::around()) before.insert(thing.id);
+    const Before before;
     header("RezObject", true, FSCommon::getGroupForRezzing());
     gMessageSystem->nextBlock("RezData");
     gMessageSystem->addUUIDFast(_PREHASH_FromTaskID, LLUUID::null);
     gMessageSystem->addU8Fast(_PREHASH_BypassRaycast, 1);
-    gMessageSystem->addVector3Fast(_PREHASH_RayStart, here);
+    gMessageSystem->addVector3Fast(_PREHASH_RayStart, at + LLVector3(0.f, 0.f, 3.f));
     gMessageSystem->addVector3Fast(_PREHASH_RayEnd, at);
     gMessageSystem->addUUIDFast(_PREHASH_RayTargetID, LLUUID::null);
-    gMessageSystem->addBOOLFast(_PREHASH_RayEndIsIntersection, false);
+    // The place is where the ray ends. Otherwise the region looks for something it hits, and in the air there is nothing.
+    gMessageSystem->addBOOLFast(_PREHASH_RayEndIsIntersection, true);
     gMessageSystem->addBOOLFast(_PREHASH_RezSelected, false);
     gMessageSystem->addBOOLFast(_PREHASH_RemoveItem, moves);
     pack_permissions_slam(gMessageSystem, item->getFlags(), item->getPermissions());
@@ -714,25 +773,8 @@ LLSD rezObject(const LLSD& args)
         gInventory.notifyObservers();
     }
 
-    LLUUID fresh;
-    soon(15.0, [&]
-    {
-        Ids maybe;
-        for (const BDRules::Thing& thing : BDObjects::around())
-        {
-            LLViewerObject* object = gObjectList.findObject(thing.id);
-            if (!before.count(thing.id) && object && !object->isAttachment() && object->permYouOwner() && dist_vec(object->getPositionAgent(), at) < 20.f) maybe.push_back(thing.id);
-        }
-        if (maybe.empty()) return false;
-        BDObjects::ask(maybe, 3.f);
-        for (const LLUUID& one : maybe)
-        {
-            const BDObjects::Properties* p = BDObjects::properties(one);
-            if (p && (p->name == name || (item->getFlags() & LLInventoryItemFlags::II_FLAGS_OBJECT_HAS_MULTIPLE_ITEMS))) { fresh = one; return true; }
-        }
-        return false;
-    });
-    if (fresh.isNull()) throw BDError("Second Life was asked, but " + quoted(name) + " isn't there after 15 seconds. The land may not allow it, or be full." + (moves ? " Look in the inventory too: it goes back there, or to Lost And Found." : ""));
+    const LLUUID fresh = appeared(before, at, name, (item->getFlags() & LLInventoryItemFlags::II_FLAGS_OBJECT_HAS_MULTIPLE_ITEMS) != 0,
+        moves ? " Look in the inventory: it goes back there, or to Lost And Found." : "");
     LLSD a = LLSD::emptyMap();
     if (args.has("position") || args.has("rotation"))
     {
@@ -742,6 +784,51 @@ LLSD rezObject(const LLSD& args)
         if (!soon(6.0, [&] { return isThere(t); })) a["unconfirmed"] = "It is rezzed, but not exactly there.";
     }
     return a.with("object", summary(fresh)).with("moved", moves).with("said", "rezzed " + quoted(name));
+}
+
+LLSD makeBox(const LLSD& args)
+{
+    mayRez();
+    const LLVector3 at = rezPlace(args), size = args.has("size") ? vector(args, "size") : LLVector3(0.5f, 0.5f, 0.5f);
+    if (llmin(size.mV[VX], size.mV[VY], size.mV[VZ]) < 0.0099f || llmax(size.mV[VX], size.mV[VY], size.mV[VZ]) > 64.01f) throw BDError("A box can be from 0.01 to 64 meters along each side.");
+
+    const Before before;
+    header("ObjectAdd", true, FSCommon::getGroupForRezzing());
+    gMessageSystem->nextBlockFast(_PREHASH_ObjectData);
+    gMessageSystem->addU8Fast(_PREHASH_Material, LL_MCODE_WOOD);
+    gMessageSystem->addU32Fast(_PREHASH_AddFlags, 0);
+    LLVolumeParams box;
+    box.setType(LL_PCODE_PROFILE_SQUARE, LL_PCODE_PATH_LINE);
+    box.setBeginAndEndS(0.f, 1.f);
+    box.setBeginAndEndT(0.f, 1.f);
+    box.setRatio(1, 1);
+    box.setShear(0, 0);
+    LLVolumeMessage::packVolumeParams(&box, gMessageSystem);
+    gMessageSystem->addU8Fast(_PREHASH_PCode, LL_PCODE_VOLUME);
+    gMessageSystem->addVector3Fast(_PREHASH_Scale, size);
+    gMessageSystem->addQuatFast(_PREHASH_Rotation, LLQuaternion());
+    gMessageSystem->addVector3Fast(_PREHASH_RayStart, at + LLVector3(0.f, 0.f, 3.f));
+    gMessageSystem->addVector3Fast(_PREHASH_RayEnd, at);
+    gMessageSystem->addU8Fast(_PREHASH_BypassRaycast, 1);
+    gMessageSystem->addU8Fast(_PREHASH_RayEndIsIntersection, 1); // as in rezObject
+    gMessageSystem->addU8Fast(_PREHASH_State, 0);
+    gMessageSystem->addUUIDFast(_PREHASH_RayTargetID, LLUUID::null);
+    gMessageSystem->sendReliable(gAgent.getRegion()->getHost());
+
+    const LLUUID fresh = appeared(before, at, "Object", false, "");
+    LLSD a = LLSD::emptyMap();
+    Target t;
+    t.id = fresh;
+    t.whole = true;
+    t.type = UPD_POSITION | UPD_SCALE;
+    t.position = at;
+    t.size = size;
+    if (!isThere(t))
+    {
+        sendPlace(t);
+        if (!soon(6.0, [&] { return isThere(t); })) a["unconfirmed"] = "It is made, but not exactly there or not that size.";
+    }
+    return a.with("object", summary(fresh)).with("said", "made a box");
 }
 
 LLSD derez(const LLSD& args, EDeRezDestination to, LLUUID folder)
@@ -938,6 +1025,8 @@ std::vector<BDCommand> BDCommands::building()
             { "allow_move", "boolean", "Put in what can't be copied: it leaves the inventory." } }, setObjectFaces),
         make("rez_object", CHANGE, "Rezzes an object from the inventory, 2 m in front of the avatar or at `position`. What can't be copied leaves the inventory: only with allow_move.", {
             { "item", "string", "Its inventory path or UUID.", true }, { "position", "string", std::string("Where in this region.") + THREE }, { "rotation", "string", std::string("Degrees about X, Y and Z.") + THREE }, { "allow_move", "boolean", "Rez what can't be copied." } }, rezObject),
+        make("make_box", CHANGE, "Makes a new plain wooden box, 2 m in front of the avatar or at `position`. It is called \"Object\": edit_object names it.", {
+            { "position", "string", std::string("Where in this region.") + THREE }, { "size", "string", std::string("In meters, from 0.01 to 64 (default 0.5 each way).") + THREE } }, makeBox),
         make("take_object", CHANGE, "Takes an object into the inventory, or a copy of it.", { OBJECT, { "copy", "boolean", "Take a copy and leave it standing." }, { "folder", "string", "Where to: path or UUID (default: Objects)." } }, takeObject),
         make("delete_object", CHANGE, "Moves one of the avatar's own objects from the land to the Trash.", { OBJECT }, [](const LLSD& args) { return derez(args, DRD_TRASH, gInventory.findCategoryUUIDForType(LLFolderType::FT_TRASH)); }),
         make("return_object", CHANGE, "Returns an object to its owner. The land decides whether the avatar may.", { OBJECT }, [](const LLSD& args) { return derez(args, DRD_RETURN_TO_OWNER, LLUUID::null); }),

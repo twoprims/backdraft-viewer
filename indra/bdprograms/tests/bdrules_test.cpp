@@ -149,6 +149,7 @@ template<> template<> void rules_test::test<9>()
     ensure_equals("lsl", BDRules::compileError("(2, 4) : ERROR : Syntax error"), "line 3, column 5: Syntax error");
     ensure_equals("warning", BDRules::compileError("(0, 0) : WARN : unused: x"), "line 1, column 1: WARN: unused: x");
     ensure_equals("lua", BDRules::compileError("lsl_script:12: expected 'end'"), "line 12: expected 'end'");
+    ensure_equals("no line break at the end", BDRules::compileError("(5, 4) : ERROR : Syntax error\n"), "line 6, column 5: Syntax error");
     ensure_equals("other", BDRules::compileError("Byte code assembly failed"), "Byte code assembly failed");
     ensure_equals("huge", BDRules::compileError("(99999999999, 1) : ERROR : x"), "(99999999999, 1) : ERROR : x");
 }
@@ -237,5 +238,17 @@ template<> template<> void rules_test::test<16>()
     is("back from an atlas", *BDRules::toFace({ 0.5, 0.5, 0.25, -0.25, 0 }, 0.75, 0.25), 0.5, 0.5);
     ensure("not shown", !BDRules::toFace({ 0.5, 0.5, 0.25, -0.25, 0 }, 0.25, 0.25));
     ensure("no repeats at all", !BDRules::toFace({ 0, 1, 0, 0, 0 }, 0.25, 0.25));
+}
+
+template<> template<> void rules_test::test<17>()
+{
+    set_test_name("alerts that say why nothing was rezzed");
+    ensure("place", BDRules::refusesRez("Can't rez object: failed to calculate rez position."));
+    ensure("land", BDRules::refusesRez("Can't rez object 'Box' at { 1, 2, 3 } on parcel 'Shop' in region Here because the owner of this land does not allow it."));
+    ensure("new", BDRules::refusesRez("Can't create object because the parcel is full."));
+    ensure("whatever the capitals", BDRules::refusesRez("CANNOT REZ OBJECT"));
+    ensure("something else", !BDRules::refusesRez("The region is restarting in 5 minutes."));
+    ensure("a word with rez in it", !BDRules::refusesRez("Can't open Prezzo's door."));
+    ensure("nothing", !BDRules::refusesRez(""));
 }
 }

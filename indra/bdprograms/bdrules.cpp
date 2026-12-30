@@ -142,8 +142,9 @@ std::optional<std::string> BDRules::mayNotReplace(const std::string& new_text, s
     return "The notecard holds " + std::to_string(embedded) + " embedded items, and the new text leaves out " + std::to_string(embedded - found.size()) + ". Keep their characters from read_object_text.";
 }
 
-std::string BDRules::compileError(const std::string& raw)
+std::string BDRules::compileError(const std::string& as_sent)
 {
+    const std::string raw = as_sent.substr(0, as_sent.find_last_not_of(" \r\n\t") + 1);
     static const std::regex LSL(R"(\((\d{1,8}), (\d{1,8})\) : ([^:]+) : ([\s\S]+))"), LUA(R"([^:]*:(\d{1,8}):\s*([\s\S]*))");
     std::smatch m;
     if (std::regex_match(raw, m, LSL))
@@ -152,6 +153,12 @@ std::string BDRules::compileError(const std::string& raw)
     }
     if (std::regex_match(raw, m, LUA)) return "line " + m[1].str() + ": " + m[2].str();
     return raw;
+}
+
+bool BDRules::refusesRez(const std::string& alert)
+{
+    static const std::regex REFUSAL(R"(\b(can't|can not|cannot|could not|couldn't|unable to|failed to)\s+(rez|create)\b)", std::regex::icase);
+    return std::regex_search(alert, REFUSAL);
 }
 
 std::string BDRules::backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script)

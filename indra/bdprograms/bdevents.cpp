@@ -43,6 +43,16 @@ void BDEvents::add(const std::string& type, BDPermission permission, LLSD data)
     if (mEvents.size() > KEPT) mEvents.pop_front();
 }
 
+std::vector<std::string> BDEvents::texts(const std::string& type, S32 after) const
+{
+    std::vector<std::string> found;
+    for (const Event& event : mEvents)
+    {
+        if (event.number > after && event.type == type) found.push_back(event.data["text"].asString());
+    }
+    return found;
+}
+
 LLSD BDEvents::read(const LLSD& args, const BDContext& context, const std::function<void(F32)>& sleep) const
 {
     constexpr F32 STEP = 0.25f;

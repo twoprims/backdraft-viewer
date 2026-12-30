@@ -64,6 +64,9 @@ namespace BDRules
     /// "(2, 4) : ERROR : Syntax error" counts from 0. This gives "line 3, column 5: Syntax error".
     std::string compileError(const std::string& raw);
 
+    /// Whether this alert says why an object couldn't be rezzed or made.
+    bool refusesRez(const std::string& alert);
+
     /// Safe on every system, whatever the names hold. `time` is HHMMSS.
     std::string backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script);
 
