@@ -157,8 +157,9 @@ std::string BDRules::compileError(const std::string& as_sent)
 
 bool BDRules::refusesRez(const std::string& alert)
 {
-    static const std::regex REFUSAL(R"(\b(can't|can not|cannot|could not|couldn't|unable to|failed to)\s+(rez|create)\b)", std::regex::icase);
-    return std::regex_search(alert, REFUSAL);
+    static const std::regex NO(R"(\b(can't|can not|cannot|could not|couldn't|don't allow|not currently allowed|unable|failed|insufficient)\b)", std::regex::icase),
+        DOING(R"(\b(rez|create|place|build)\b)", std::regex::icase), OBJECT(R"(\bobjects?\b)", std::regex::icase);
+    return std::regex_search(alert, NO) && std::regex_search(alert, DOING) && std::regex_search(alert, OBJECT);
 }
 
 std::string BDRules::backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script)

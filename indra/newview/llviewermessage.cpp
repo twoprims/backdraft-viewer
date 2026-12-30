@@ -6812,7 +6812,9 @@ bool attempt_standard_notification(LLMessageSystem* msgsystem)
             }
         }
 
-        LLNotificationsUtil::add(notificationID, llsdBlock);
+        // Local change: programs on this computer
+        //LLNotificationsUtil::add(notificationID, llsdBlock);
+        if (LLNotificationPtr shown = LLNotificationsUtil::add(notificationID, llsdBlock)) BDPrograms::onAlert(shown->getMessage());
         return true;
     }
     return false;

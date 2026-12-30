@@ -72,6 +72,8 @@ namespace BDCommands
     void loadInventory(const LLUUID& folder);
     /// The same for the folders in it too.
     void loadInventoryTree(const LLUUID& folder);
+    /// After a login the viewer knows items from its cache, without everything about them. Asks for the rest and waits a while for it.
+    void loadItem(const LLUUID& item);
 
     /// Before doing anything after a wait: the person may have pressed Stop meanwhile. Throws a BDError.
     void mustBeOn();

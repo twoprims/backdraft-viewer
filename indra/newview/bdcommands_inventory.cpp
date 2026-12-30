@@ -76,6 +76,23 @@ void BDCommands::loadInventory(const LLUUID& folder)
     }
 }
 
+void BDCommands::loadItem(const LLUUID& id)
+{
+    const F64 start = LLTimer::getTotalSeconds();
+    F64 asked = 0.0;
+    while (LLTimer::getTotalSeconds() - start < 10.0)
+    {
+        const LLViewerInventoryItem* item = gInventory.getItem(id);
+        if (!item || item->isFinished()) return;
+        if (LLTimer::getTotalSeconds() - asked > 3.0)
+        {
+            item->fetchFromServer();
+            asked = LLTimer::getTotalSeconds();
+        }
+        llcoro::suspendUntilTimeout(0.1f);
+    }
+}
+
 void BDCommands::loadInventoryTree(const LLUUID& folder)
 {
     constexpr size_t MOST = 500;
@@ -133,8 +150,20 @@ LLUUID find(const std::string& wanted, bool items_too, bool folders_too)
 }
 }
 
-LLUUID BDCommands::findInventory(const std::string& wanted, bool folder) { return find(wanted, !folder, folder); }
-LLUUID BDCommands::findEntry(const std::string& wanted) { return find(wanted, true, true); }
+namespace
+{
+/// Found, and with everything about it: what a link points to as well.
+LLUUID findWhole(const std::string& wanted, bool folders_too)
+{
+    const LLUUID id = find(wanted, true, folders_too);
+    BDCommands::loadItem(id);
+    if (const LLViewerInventoryItem* item = gInventory.getItem(id); item && item->getIsLinkType()) BDCommands::loadItem(item->getLinkedUUID());
+    return id;
+}
+}
+
+LLUUID BDCommands::findInventory(const std::string& wanted, bool folder) { return folder ? find(wanted, false, true) : findWhole(wanted, false); }
+LLUUID BDCommands::findEntry(const std::string& wanted) { return findWhole(wanted, true); }
 
 namespace
 {

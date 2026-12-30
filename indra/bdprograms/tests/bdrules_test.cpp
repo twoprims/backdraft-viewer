@@ -246,6 +246,15 @@ template<> template<> void rules_test::test<17>()
     ensure("place", BDRules::refusesRez("Can't rez object: failed to calculate rez position."));
     ensure("land", BDRules::refusesRez("Can't rez object 'Box' at { 1, 2, 3 } on parcel 'Shop' in region Here because the owner of this land does not allow it."));
     ensure("new", BDRules::refusesRez("Can't create object because the parcel is full."));
+    for (const char* no : { "Unable to create new object. The region is full.", "Failed to place object at specified location.  Please try again.", "Attempt to rez an object failed.",
+                            "You are not currently allowed to create objects.", "You can't create multiple objects here.", "Rez failed, requested object took too long to load.",
+                            "Your access privileges don't allow you to create objects there.", "You cannot build objects here because doing so would overflow the parcel.",
+                            "Can't create object because \nthe parcel is full.", "Insufficient permissions to rez the object(s)." })
+    {
+        ensure(std::string("refusal: ") + no, BDRules::refusesRez(no));
+    }
+    ensure("a landmark", !BDRules::refusesRez("Cannot create landmark."));
+    ensure("no refusal", !BDRules::refusesRez("Your object 'Box' has been returned to your inventory."));
     ensure("whatever the capitals", BDRules::refusesRez("CANNOT REZ OBJECT"));
     ensure("something else", !BDRules::refusesRez("The region is restarting in 5 minutes."));
     ensure("a word with rez in it", !BDRules::refusesRez("Can't open Prezzo's door."));
