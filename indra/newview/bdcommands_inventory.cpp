@@ -65,6 +65,7 @@ std::string pathOf(const LLUUID& id)
 void BDCommands::loadInventory(const LLUUID& folder)
 {
     const F64 start = LLTimer::getTotalSeconds();
+    F64 forced = start;
     while (true)
     {
         LLViewerInventoryCategory* cat = gInventory.getCategory(folder);
@@ -72,6 +73,13 @@ void BDCommands::loadInventory(const LLUUID& folder)
         if (cat->getVersion() != LLViewerInventoryCategory::VERSION_UNKNOWN) return;
         if (LLTimer::getTotalSeconds() - start > 20.0) throw BDError("Second Life didn't send what is in \"" + cat->getName() + "\". Try again.");
         cat->fetch();
+        // After an answer that was out of date the viewer has no version for the folder, and fetch() does nothing until its
+        // timer of 3 minutes runs out. With no request on its way, ask again anyway.
+        if (LLTimer::getTotalSeconds() - forced > 2.0 && cat->getFetching() == LLViewerInventoryCategory::FETCH_NONE)
+        {
+            forced = LLTimer::getTotalSeconds();
+            LLInventoryModelBackgroundFetch::instance().scheduleFolderFetch(folder, true);
+        }
         llcoro::suspendUntilTimeout(0.25f);
     }
 }
