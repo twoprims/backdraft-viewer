@@ -38,6 +38,7 @@
 #include "llnotecard.h"
 #include "llviewerobjectlist.h"
 #include "llviewerregion.h"
+#include "llvoavatarself.h"
 #include "llvoinventorylistener.h"
 #include "message.h"
 #include "rlvactions.h"
@@ -190,6 +191,11 @@ LLUUID BDObjects::find(const std::string& object, const std::string& prim)
     if (LLUUID::validate(object))
     {
         id.set(object);
+        // What the avatar wears may be given by its inventory item too.
+        if (!gObjectList.findObject(id) && isAgentAvatarValid())
+        {
+            if (const LLViewerObject* worn = gAgentAvatarp->getWornAttachment(id)) id = worn->getID();
+        }
         if (!isUsable(gObjectList.findObject(id))) throw BDError("No object here has the UUID " + object + ".");
     }
     else

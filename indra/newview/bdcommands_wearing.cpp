@@ -56,7 +56,7 @@ void ready()
     if (!isAgentAvatarValid() || !gAgentWearables.areWearablesLoaded()) throw BDError("The avatar isn't there yet. Try again in a moment.");
 }
 
-struct Worn { LLUUID id; std::string name, where, kind; S32 layer = 0, layers = 0; };
+struct Worn { LLUUID id; std::string name, where, kind; S32 layer = 0, layers = 0; LLUUID object; };
 
 std::vector<Worn> allWorn()
 {
@@ -81,7 +81,7 @@ std::vector<Worn> allWorn()
             if (!object) continue;
             const LLUUID id = object->getAttachmentItemID();
             const LLViewerInventoryItem* item = gInventory.getItem(id);
-            all.push_back({ id, item ? item->getName() : object->getAttachmentItemName(), (point->getIsHUDAttachment() ? "HUD " : "") + point->getName(), object->isTempAttachment() ? "temporary" : point->getIsHUDAttachment() ? "hud" : "object" });
+            all.push_back({ id, item ? item->getName() : object->getAttachmentItemName(), (point->getIsHUDAttachment() ? "HUD " : "") + point->getName(), object->isTempAttachment() ? "temporary" : point->getIsHUDAttachment() ? "hud" : "object", 0, 0, object->getID() });
         }
     }
     return all;
@@ -145,6 +145,7 @@ LLSD wearing(const LLSD&)
             a["path"] = BDCommands::inventoryPath(one.id);
             if (RlvActions::isRlvEnabled() && !rlvPredCanRemoveItem(one.id)) a["locked"] = true;
         }
+        if (one.object.notNull()) a["object_id"] = one.object;
         if (one.layers > 1) a.with("layer", one.layer).with("layers", one.layers);
         list.append(a);
     }
@@ -305,7 +306,7 @@ std::vector<BDCommand> BDCommands::wearing()
     };
     const BDParam ITEM{ "item", "string", "Its path or UUID. A link counts as what it points to.", true };
     return {
-        make("wearing", BDPermission::SeeInventory, "What the avatar wears: body parts, clothing by layer (1 is on top), attachments by point, HUDs and temporary attachments. locked: RLV holds it on.", {}, ::wearing),
+        make("wearing", BDPermission::SeeInventory, "What the avatar wears: body parts, clothing by layer (1 is on top), attachments by point, HUDs and temporary attachments. object_id: an attachment itself, for object_contents and the like (they take `id` too). locked: RLV holds it on.", {}, ::wearing),
         make("wear", BDPermission::Change, "Puts on clothing, a body part or an object, or everything in a folder. Body parts always replace their kind. `came_on` and `came_off` say what changed.", {
             ITEM, { "mode", "string", "add (the default): beside what is worn. wear: in place of what is on the same layer or point. replace_outfit: a folder in place of the whole outfit, HUDs too; body parts stay unless the folder has others." },
             { "point", "string", "One object: the attachment point instead of its own, by name (\"left hand\", \"HUD top left\") or number." } }, wear),
