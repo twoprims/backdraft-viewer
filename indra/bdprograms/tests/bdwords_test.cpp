@@ -159,4 +159,23 @@ template<> template<> void words_test::test<5>()
     ensure_equals("axis", turn("x -15.5"), "x-15.5");
     for (const char* no : { "", "left", "up 5", "around 5", "x", "x 1 2", "x nan" }) ensure(std::string("no turn: ") + no, !refusal([&] { BDWords::turn(no); }).empty());
 }
+
+template<> template<> void words_test::test<10>()
+{
+    set_test_name("long text in parts");
+    using Parts = std::vector<std::string>;
+    ensure("short", BDWords::parts("hello there", 20) == Parts{ "hello there" });
+    ensure("just fits", BDWords::parts("hello there", 11) == Parts{ "hello there" });
+    ensure("after a space", BDWords::parts("one two three", 8) == Parts{ "one two ", "three" });
+    ensure("after a line break", BDWords::parts("one\ntwothree", 8) == Parts{ "one\n", "twothree" });
+    ensure("no space", BDWords::parts("abcdefghij", 4) == Parts{ "abcd", "efgh", "ij" });
+    ensure("whole characters", BDWords::parts("a\xC3\xA9\xC3\xA9\xC3\xA9", 4) == Parts{ "a\xC3\xA9", "\xC3\xA9\xC3\xA9" });
+    ensure("no part of blanks only", BDWords::parts("abcd    ", 4) == Parts{ "abcd" });
+    std::string text;
+    for (int i = 0; text.size() < 3900; ++i) text += std::to_string(i) + "\xF0\x9F\x99\x82 ";
+    text += "END";
+    std::string again;
+    for (const std::string& part : BDWords::parts(text, 1022)) { ensure("not too long", !part.empty() && part.size() <= 1022); again += part; }
+    ensure("nothing lost", again == text);
+}
 }

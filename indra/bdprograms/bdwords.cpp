@@ -36,6 +36,26 @@
 #include <set>
 #include <sstream>
 
+std::vector<std::string> BDWords::parts(const std::string& text, size_t most)
+{
+    std::vector<std::string> all;
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t end = text.size();
+        if (end - at > most)
+        {
+            const size_t blank = text.find_last_of(" \n", at + most - 1);
+            end = blank != std::string::npos && blank >= at ? blank + 1 : at + most;
+            while (end > at && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end; // inside a character
+            if (end == at) end = at + most; // not UTF-8
+        }
+        all.push_back(text.substr(at, end - at));
+        at = end;
+    }
+    while (all.size() > 1 && all.back().find_first_not_of(" \r\n\t") == std::string::npos) all.pop_back();
+    return all;
+}
+
 namespace
 {
 std::vector<std::string> words(std::string text, const std::string& marks = ",")
