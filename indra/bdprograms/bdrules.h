@@ -67,6 +67,10 @@ namespace BDRules
     /// Whether this alert says why an object couldn't be rezzed or made.
     bool refusesRez(const std::string& alert);
 
+    /// Whether the sender in an answer can be the one of the list. An answer may give "First Last", the username, or only
+    /// a UUID in place of the name, which says nothing against it.
+    bool sameSender(const std::string& listed, const std::string& answered);
+
     /// Safe on every system, whatever the names hold. `time` is HHMMSS.
     std::string backupName(const std::string& time, const std::string& object, const std::string& item, const LLUUID& id, bool script);
 

@@ -260,4 +260,17 @@ template<> template<> void rules_test::test<17>()
     ensure("a word with rez in it", !BDRules::refusesRez("Can't open Prezzo's door."));
     ensure("nothing", !BDRules::refusesRez(""));
 }
+
+template<> template<> void rules_test::test<18>()
+{
+    set_test_name("who sent a notice, in the forms a name comes in");
+    ensure("full name", BDRules::sameSender("pixel.moonbeam", "Pixel Moonbeam"));
+    ensure("username", BDRules::sameSender("pixel.moonbeam", "pixel.moonbeam"));
+    ensure("listed in full", BDRules::sameSender("Pixel Moonbeam", "pixel.moonbeam"));
+    ensure("one name", BDRules::sameSender("pixel", "Pixel Resident"));
+    ensure("one name, short", BDRules::sameSender("pixel", "Pixel"));
+    ensure("a UUID for a name", BDRules::sameSender("pixel.moonbeam", "11111111-2222-3333-4444-555555555555"));
+    ensure("someone else", !BDRules::sameSender("pixel.moonbeam", "Pixel Sunbeam"));
+    ensure("no name", !BDRules::sameSender("pixel.moonbeam", ""));
+}
 }

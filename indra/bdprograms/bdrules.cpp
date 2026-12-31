@@ -36,6 +36,18 @@
 #include <cmath>
 #include <sstream>
 
+bool BDRules::sameSender(const std::string& listed, const std::string& answered)
+{
+    const auto plain = [](std::string name)
+    {
+        LLStringUtil::toLower(name);
+        if (const auto space = name.find(' '); space != std::string::npos) name[space] = '.';
+        if (const auto end = name.rfind(".resident"); end != std::string::npos && end + 9 == name.size()) name.erase(end);
+        return name;
+    };
+    return LLUUID::validate(answered) || plain(listed) == plain(answered);
+}
+
 LLUUID BDRules::pick(const std::vector<Thing>& things, const std::string& wanted, const std::string& kind)
 {
     if (LLUUID::validate(wanted))

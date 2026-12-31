@@ -27,6 +27,7 @@
 #include "bdgroups.h"
 
 #include "bdcommand.h"
+#include "bdrules.h"
 #include "bdwait.h"
 
 #include "llagent.h"
@@ -196,14 +197,14 @@ BDGroups::Notice BDGroups::notice(const LLUUID& id)
 
 bool BDGroups::onNotice(const LLUUID& group, const LLUUID& from, const std::string& from_name, const std::string& subject, const std::string& text, const std::string& item, LLOfferInfo* offer)
 {
-    // The answer doesn't name the notice, so this goes by the group, the subject and who sent it
-    const auto plain = [](std::string name)
+    // The answer doesn't name the notice, so this goes by the group, the subject and, if it is named, who sent it
+    if (!sWanted || sNoticeHere) return false;
+    const bool same_group = sWanted->listed.group == group, same_subject = sWanted->listed.subject == subject, same_sender = BDRules::sameSender(sWanted->listed.from, from_name);
+    if (!same_group || !same_subject || !same_sender)
     {
-        name = LLCacheName::buildUsername(name);
-        LLStringUtil::toLower(name);
-        return name;
-    };
-    if (!sWanted || sNoticeHere || sWanted->listed.group != group || sWanted->listed.subject != subject || plain(sWanted->listed.from) != plain(from_name)) return false;
+        LL_WARNS("Programs") << "Another notice than the one asked for: group " << same_group << ", subject " << same_subject << ", sender " << same_sender << LL_ENDL;
+        return false;
+    }
     sWanted->from = from;
     sWanted->text = text;
     sWanted->item = item;
