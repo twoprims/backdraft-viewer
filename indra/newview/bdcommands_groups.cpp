@@ -456,9 +456,20 @@ LLSD saveRole(const LLSD& args)
     if (is_new) g->createRole(role, data);
     else g->setRoleData(role, data);
     LLGroupMgr::getInstance()->sendGroupRoleChanges(id);
-    llcoro::suspendUntilTimeout(1.5f);
     LLRoleData now;
-    if (!BDGroups::fetch(id, GC_ROLE_DATA)->getRoleData(role, now) || now.mRoleName != data.mRoleName || now.mRoleTitle != data.mRoleTitle || now.mRoleDescription != data.mRoleDescription)
+    for (int i = 0; i < (is_new ? 4 : 1); ++i)
+    {
+        llcoro::suspendUntilTimeout(1.5f);
+        const LLGroupMgrGroupData* after = BDGroups::fetch(id, GC_ROLE_DATA);
+        // Second Life may give a new role another UUID than the one sent, so that one is found by its name
+        const auto it = !is_new ? after->mRoles.find(role) : std::find_if(after->mRoles.begin(), after->mRoles.end(),
+            [&](const auto& r) { return r.second && r.second->getRoleData().mRoleName == data.mRoleName; });
+        if (it == after->mRoles.end() || !it->second) continue;
+        role = it->first;
+        now = it->second->getRoleData();
+        break;
+    }
+    if (now.mRoleName != data.mRoleName || now.mRoleTitle != data.mRoleTitle || now.mRoleDescription != data.mRoleDescription)
         throw BDError("Second Life shows the role otherwise. Look at `group_roles` in a moment.");
     return LLSD().with("role", role).with("name", data.mRoleName).with("said", (is_new ? "made the role " : "changed the role ") + inQuotes(data.mRoleName));
 }
