@@ -46,7 +46,7 @@ LLSD person(const LLUUID& id)
 {
     LLSD a = LLSD::emptyMap();
     BDPeople::describe(a, id); // leaves out who it is where RLV hides that
-    const std::string nickname = LGGContactSets::getInstance()->getPseudonym(id);
+    const std::string nickname = BDWords::nickname(LGGContactSets::getInstance()->getPseudonym(id));
     if (!nickname.empty() && nickname != CS_PSEUDONYM && !a["name"].asString().empty()) a["nickname"] = nickname; // not where RLV hides names
     return a;
 }
@@ -170,7 +170,7 @@ LLSD nickname(const LLSD& args)
     LGGContactSets* sets = LGGContactSets::getInstance();
     if (nickname.empty())
     {
-        if (!sets->hasPseudonym(id) || sets->getPseudonym(id) == CS_PSEUDONYM) // the latter only hides the display name
+        if (!sets->hasPseudonym(id) || BDWords::nickname(sets->getPseudonym(id)) == CS_PSEUDONYM) // the latter only hides the display name
             return LLSD().with("id", id).with("said", "they have no nickname");
         sets->clearPseudonym(id);
     }
@@ -179,7 +179,7 @@ LLSD nickname(const LLSD& args)
         // The way its own window does it: as if the person had typed it and pressed OK
         const LLSD asked = LLSD().with("payload", LLSD().with("id", id)).with("form", llsd::array(LLSD().with("type", "button").with("name", "Yes").with("index", 0)));
         LGGContactSets::handleSetAvatarPseudonymCallback(asked, LLSD().with("message", nickname).with("Yes", true));
-        if (sets->getPseudonym(id) != nickname) throw BDError("The viewer didn't keep the nickname.");
+        if (BDWords::nickname(sets->getPseudonym(id)) != nickname) throw BDError("The viewer didn't keep the nickname.");
     }
     return person(id).with("said", nickname.empty() ? "took the nickname away" : "gave the nickname \"" + nickname + "\"");
 }

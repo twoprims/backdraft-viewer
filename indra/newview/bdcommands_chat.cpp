@@ -27,6 +27,7 @@
 #include "bdcommands.h"
 
 #include "bdpeople.h"
+#include "bdwait.h"
 #include "bdwords.h"
 
 #include "fsnearbychathub.h"
@@ -142,10 +143,15 @@ LLSD chatMembers(const LLSD& args)
 {
     const std::string key = args["conversation"].asString();
     if (BDWords::conversation(key).kind == "local") throw BDError("Only for group chats and conferences. `nearby` lists who is near.");
-    Session& s = open(key);
-    if (s.isP2PSessionType()) throw BDError("Only for group chats and conferences.");
+    if (open(key).isP2PSessionType()) throw BDError("Only for group chats and conferences.");
     LLSpeakerMgr::speaker_list_t speakers;
-    if (s.mSpeakers) s.mSpeakers->getSpeakerList(&speakers, true);
+    bdWaitFor(5.f, [&] // Second Life sends who is in it a while after opening it
+    {
+        const Session& s = open(key); // the person may close it meanwhile
+        speakers.clear();
+        if (s.mSpeakers) s.mSpeakers->getSpeakerList(&speakers, true);
+        return std::any_of(speakers.begin(), speakers.end(), [](const auto& speaker) { return speaker->mStatus != LLSpeaker::STATUS_NOT_IN_CHANNEL; });
+    });
     LLSD in = LLSD::emptyArray();
     for (const auto& speaker : speakers)
     {

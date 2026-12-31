@@ -36,6 +36,11 @@
 #include <set>
 #include <sstream>
 
+std::string BDWords::nickname(const std::string& shown)
+{
+    return shown.size() > 1 && shown.front() == '\'' && shown.back() == '\'' ? shown.substr(1, shown.size() - 2) : shown;
+}
+
 std::vector<std::string> BDWords::parts(const std::string& text, size_t most)
 {
     std::vector<std::string> all;

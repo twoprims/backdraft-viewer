@@ -178,4 +178,15 @@ template<> template<> void words_test::test<10>()
     for (const std::string& part : BDWords::parts(text, 1022)) { ensure("not too long", !part.empty() && part.size() <= 1022); again += part; }
     ensure("nothing lost", again == text);
 }
+
+template<> template<> void words_test::test<11>()
+{
+    set_test_name("nicknames as the viewer hands them out");
+    ensure_equals("quoted", BDWords::nickname("'Pix'"), "Pix");
+    ensure_equals("its own quotes", BDWords::nickname("''Pix' the cat'"), "'Pix' the cat");
+    ensure_equals("one inside", BDWords::nickname("'Pix's'"), "Pix's");
+    ensure_equals("not quoted", BDWords::nickname("Pix"), "Pix");
+    ensure_equals("none", BDWords::nickname(""), "");
+    ensure_equals("a single quote", BDWords::nickname("'"), "'");
+}
 }

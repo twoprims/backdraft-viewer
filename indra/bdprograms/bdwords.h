@@ -70,6 +70,9 @@ namespace BDWords
     struct Conversation { std::string kind; LLUUID id; };
     Conversation conversation(const std::string& key);
 
+    /// A nickname as it was given: the viewer hands it out as 'nickname'. Only the outer pair of quotes goes.
+    std::string nickname(const std::string& shown);
+
     /// The text in parts of at most `most` bytes, cut after a space or line break where there is one and never inside a character. Together they are the text, but for blanks at the end.
     std::vector<std::string> parts(const std::string& text, size_t most);
 }
