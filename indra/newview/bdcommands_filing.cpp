@@ -452,7 +452,7 @@ LLSD copy(const LLSD& args)
     return LLSD().with("id", fresh).with("path", BDCommands::inventoryPath(fresh)).with("said", "copied " + quoted(name) + " to " + quoted(nameOf(to)));
 }
 
-LLSD link(const LLSD& args)
+LLSD makeLink(const LLSD& args)
 {
     const LLUUID id = behindLink(BDCommands::findEntry(args["item"].asString())), to = destination(args, "to");
     mayPutIn(to);
@@ -629,7 +629,7 @@ std::vector<BDCommand> BDCommands::filing()
         make("rename", CHANGE, "Renames an item that may be modified, or a folder. System folders keep their names.", { ITEM, { "name", "string", "At most 63 characters.", true } }, [](const LLSD& args) { return rename(args); }),
         make("move", CHANGE, "Moves an item or folder into another folder, also out of the Trash. What is worn, system folders, Current Outfit, the Library and Marketplace listings stay put.", { ITEM, { "to", "string", FOLDER, true } }, move),
         make("copy", CHANGE, "Copies an item or a folder, also from the Library. Everything in a folder has to be copyable.", { ITEM, { "to", "string", FOLDER, true } }, copy),
-        make("link", CHANGE, "Puts a link to an item or folder in another folder. A link to a link points at the original.", { ITEM, { "to", "string", FOLDER, true } }, link),
+        make("link", CHANGE, "Puts a link to an item or folder in another folder. A link to a link points at the original.", { ITEM, { "to", "string", FOLDER, true } }, makeLink),
         make("delete", CHANGE, "Moves an item or folder to the Trash. Programs can't empty the Trash, so move takes it back out.", { ITEM }, toTrash),
         make("set_properties", CHANGE, "Changes an item's description, what its next owner may do, and whether anyone may copy it. What is left out stays.", {
             ITEM, { "description", "string", "At most 127 bytes." }, { "next_copy", "boolean", "The next owner may copy it." }, { "next_modify", "boolean", "The next owner may modify it." }, { "next_transfer", "boolean", "The next owner may give it away." }, { "anyone_copy", "boolean", "Anyone may copy it." } }, setProperties),
