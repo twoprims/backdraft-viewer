@@ -14,6 +14,8 @@
 ## What's different from Firestorm
 
 - **Inventory sorting.** Choose the folder when you accept, buy or unpack something, or set one for automatically accepted items. Subfolders can be named after the date, the region or the sender, and nearby chat shows where automatically accepted items went. Based on "Accept in" from the Catznip viewer, by Kitty Barnett.
+- **Use it from your own programs.** A script or app on your computer can work in your logged-in session, over HTTP or MCP. It is off until you turn it on, needs a token, and you choose what a program may do. Programs can't pay, buy or let a script take your L$. See [how it works](https://backdraftviewer.app/help#programs).
+- **Copy many asset UUIDs at once.** Select several items in your inventory and copy a list of their names and UUIDs.
 - **Its own name, artwork and settings.** Backdraft installs next to Firestorm and keeps its settings, cache and logs in separate folders.
 - **No startup downloads from Firestorm's servers.** Firestorm's online data, such as client tags, agent lists, script libraries and the grid list, is no longer fetched.
 - **Its own login page.** It shows Backdraft news, Second Life's grid status and Linden Lab's destinations. The viewer tells it which version you have, so it can say when there's an update.
