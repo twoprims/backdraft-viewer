@@ -40,7 +40,7 @@ set(bdprograms_HEADER_FILES
     )
 
 add_library(bdprograms ${bdprograms_SOURCE_FILES} ${bdprograms_HEADER_FILES})
-target_link_libraries(bdprograms llcommon ll::openssl ll::zlib-ng ll::websocketpp)
+target_link_libraries(bdprograms llmath llcommon ll::openssl ll::zlib-ng ll::websocketpp)
 target_include_directories(bdprograms INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (USE_PRECOMPILED_HEADERS)
